@@ -59,6 +59,11 @@ elif [[ -f "${ROOTFS_DIR}/boot/initramfs-divinityos.img" ]]; then
 else
 	die "initramfs not found in chroot or rootfs"
 fi
+if command -v lsinitrd >/dev/null 2>&1; then
+	lsinitrd "${ISO_STAGING}/boot/initramfs-divinityos.img" | grep -q 'dmsquash-live-root' \
+		|| die "initramfs is missing dmsquash-live (live ISO would not boot)"
+	ok "initramfs contains dmsquash-live"
+fi
 
 # microcode blobs, if present
 for f in intel-uc.img amd-uc.img; do
@@ -78,8 +83,9 @@ else
 	rm -rf "${LIVE_ROOT}/etc/machine-id" "${LIVE_ROOT}/var/lib/systemd" 2>/dev/null || true
 	: > "${LIVE_ROOT}/etc/machine-id"
 	rm -f "${LIVE_ROOT}/etc/ssh/ssh_host_"* 2>/dev/null || true
-	# live-specific files
-	cp -a "${DIVINITYOS_ROOT}/livecd/." "${LIVE_ROOT}/" 2>/dev/null || true
+	# live-specific files (exclude boot/grub template; ISO staging gets the rendered grub.cfg)
+	cp -a "${DIVINITYOS_ROOT}/livecd/etc/." "${LIVE_ROOT}/etc/" 2>/dev/null || true
+	cp -a "${DIVINITYOS_ROOT}/livecd/usr/." "${LIVE_ROOT}/usr/" 2>/dev/null || true
 	chmod +x "${LIVE_ROOT}/usr/local/bin/divinityos-live-session" 2>/dev/null || true
 
 	# The system reference must exist on every medium, even if the theme
@@ -168,7 +174,7 @@ cp -f "${DIVINITYOS_ROOT}/branding/logo.svg" "${ISO_STAGING}/divinityos/logo.svg
 
 # -------------------------------------------------------------- grub ---------
 step "iso: writing the GRUB configuration"
-VOLID="DIVINITYOS_${DIVINITYOS_VERSION}"
+VOLID="DIVINITYOS_${DIVINITYOS_VERSION//./_}"
 sed -e "s|@VOLID@|${VOLID}|g" \
     -e "s|@VERSION_FULL@|${DIVINITYOS_VERSION_FULL}|g" \
     "${DIVINITYOS_ROOT}/livecd/boot/grub/grub.cfg" \
@@ -186,6 +192,7 @@ grub-mkrescue \
 	--product-version="${DIVINITYOS_VERSION_FULL}" \
 	--iso-level 3 \
 	"${ISO_STAGING}" \
+	-- -volid "${VOLID}" \
 	|| die "grub-mkrescue failed"
 
 # ------------------------------------------------------------ checksums ------
