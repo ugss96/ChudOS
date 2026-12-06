@@ -34,18 +34,23 @@ cp -f "${ROOTFS_DIR}/boot/vmlinuz-${KREL}" "${ISO_STAGING}/boot/vmlinuz-divinity
 # Build inside the chroot so dracut sees the real module tree.
 step "iso: building live initramfs (dracut, dmsquash-live)"
 mount_chroot
-chroot_sh "mkdir -p /etc/dracut.conf.d && \
-	NVIDIA_DRV=''; for m in nvidia nvidia_modeset nvidia_uvm nvidia_drm; do if modinfo -k ${KREL} \"\$m\" >/dev/null 2>&1; then NVIDIA_DRV=\"\$NVIDIA_DRV \$m\"; fi; done; \
-	cat > /etc/dracut.conf.d/divinityos-live.conf <<-EOF
-	add_dracutmodules+=\" dmsquash-live pollcdrom \"
-	omit_dracutmodules+=\" network-legacy \"
-	force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci \$NVIDIA_DRV \"
-	compress=\"zstd\"
-	hostonly=\"no\"
-	use_fstab=\"no\"
-	early_microcode=\"yes\"
-	EOF
-	dracut --force --kver ${KREL} /boot/initramfs-divinityos.img" \
+mkdir -p "${CHROOT}/etc/dracut.conf.d"
+NVIDIA_DRV=""
+for m in nvidia nvidia_modeset nvidia_uvm nvidia_drm; do
+	if chroot_sh "modinfo -k ${KREL} ${m} >/dev/null 2>&1"; then
+		NVIDIA_DRV+=" ${m}"
+	fi
+done
+cat > "${CHROOT}/etc/dracut.conf.d/divinityos-live.conf" <<EOF
+add_dracutmodules+=" dmsquash-live pollcdrom "
+omit_dracutmodules+=" network-legacy "
+force_drivers+=" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci ${NVIDIA_DRV} "
+compress="zstd"
+hostonly="no"
+use_fstab="no"
+early_microcode="yes"
+EOF
+chroot_sh "dracut --force --kver ${KREL} /boot/initramfs-divinityos.img" \
 	|| die "dracut failed"
 if [[ -f "${CHROOT}/boot/initramfs-divinityos.img" ]]; then
 	cp -f "${CHROOT}/boot/initramfs-divinityos.img" "${ISO_STAGING}/boot/initramfs-divinityos.img"
