@@ -53,6 +53,8 @@ build/gothangelsos-1.034-Ashen-amd64.iso
 build/gothangelsos-1.034-Ashen-amd64.iso.sha256
 ```
 
+See also: `docs/CALAMARES-FEASIBILITY.md` for installer alternatives (Calamares).
+
 `make iso`, `make kernel`, etc. are thin wrappers over the same stages.
 
 ---
