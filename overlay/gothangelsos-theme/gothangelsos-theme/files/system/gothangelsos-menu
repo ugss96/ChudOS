@@ -75,29 +75,18 @@ printf '%s\n' "$DATA_DIRS" | tr ':' '\n' | while IFS= read -r dir; do
 done >"$map"
 
 # Directories were searched most-specific first, so the first occurrence of a
-# desktop id wins. Drop later copies of the same id (e.g. /usr/share overriding
-# /usr/local/share) before building the menu.
+# desktop id wins. Drop later copies of the same id before building the menu.
 awk -F'\t' '!seen[$1]++' "$map" >"$work/unique"
-
 [ -s "$work/unique" ] || exit 0
 
 # Make displayed names unique so the selection can always be mapped back to
 # exactly one desktop id, even when two vendors ship the same Name.
-awk -F'\t' '
-	NR == FNR { count[$2]++; next }
-	{
-		display = $2
-		if (count[$2] > 1) display = display " [" $1 "]"
-		printf "%s\t%s\n", $1, display
-	}
-' "$work/unique" "$work/unique" >"$work/list"
+awk -F'\t' 'NR==FNR{count[$2]++;next}{display=$2;if(count[$2]>1)display=display " [" $1 "]"; print display "\t" $1}' "$work/unique" "$work/unique" | LC_ALL=C sort -t"$(printf '\t')" -k1,1 -u >"$work/menu"
 
-cut -f2 "$work/list" | LC_ALL=C sort -u >"$work/menu"
-
-choice=$(wofi --dmenu --prompt "Applications" <"$work/menu") || exit 0
+choice=$(cut -f1 "$work/menu" | wofi --dmenu --prompt "Applications") || exit 0
 [ -n "$choice" ] || exit 0
 
-id=$(awk -F'\t' -v s="$choice" '$2 == s { print $1; exit }' "$work/list")
+id=$(awk -F'\t' -v s="$choice" '$1==s { print $2; exit }' "$work/menu")
 [ -n "$id" ] || exit 0
 
-exec gtk-launch "$id"
+exec gtk-launch "$id" 

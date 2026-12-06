@@ -429,6 +429,7 @@ hl.bind(mod .. " + Print",     hl.dsp.exec_cmd("gothangelsos-shot output --clipb
 hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd("gothangelsos-shot region --save"))
 
 -- Gaming helpers
+hl.bind(mod .. " + F1",       hl.dsp.exec_cmd("gothangelsos-cheatsheet"))
 hl.bind(mod .. " + G",        hl.dsp.exec_cmd("gothangelsos-gaming status"))
 hl.bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd("gothangelsos-gaming mangohud-toggle"))
 hl.bind(mod .. " + CTRL + G", hl.dsp.exec_cmd("gothangelsos-gaming gamescope"))
