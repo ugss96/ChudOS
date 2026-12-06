@@ -14,7 +14,7 @@ source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
 
 step "iso: building live medium"
 require_root
-require_cmd mksquashfs xorriso grub-mkrescue mformat
+require_cmd mksquashfs xorriso grub-mkrescue mformat dracut lsinitrd
 assert_stage_order iso
 trap_umount
 
@@ -41,7 +41,8 @@ for m in nvidia nvidia_modeset nvidia_uvm nvidia_drm; do
 		NVIDIA_DRV+=" ${m}"
 	fi
 done
-cat > "${CHROOT}/etc/dracut.conf.d/divinityos-live.conf" <<EOF
+DRACUT_CONFDIR="$(mktemp -d "${BUILD_DIR}/dracut-conf.XXXXXX")"
+cat > "${DRACUT_CONFDIR}/divinityos-live.conf" <<EOF
 add_dracutmodules+=" dmsquash-live pollcdrom "
 omit_dracutmodules+=" network-legacy "
 force_drivers+=" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci ${NVIDIA_DRV} "
@@ -50,8 +51,13 @@ hostonly="no"
 use_fstab="no"
 early_microcode="yes"
 EOF
-chroot_sh "dracut --force --kver ${KREL} /boot/initramfs-divinityos.img" \
+# Build with host dracut using the chroot kernel modules. Building inside the
+# chroot produced a truncated initramfs missing dmsquash-live hooks.
+dracut --confdir "${DRACUT_CONFDIR}" --force --no-hostonly --kver "${KREL}" \
+	--kmoddir "${CHROOT}/lib/modules/${KREL}" \
+	"${CHROOT}/boot/initramfs-divinityos.img" \
 	|| die "dracut failed"
+rm -rf "${DRACUT_CONFDIR}"
 if [[ -f "${CHROOT}/boot/initramfs-divinityos.img" ]]; then
 	cp -f "${CHROOT}/boot/initramfs-divinityos.img" "${ISO_STAGING}/boot/initramfs-divinityos.img"
 elif [[ -f "${ROOTFS_DIR}/boot/initramfs-divinityos.img" ]]; then
@@ -60,9 +66,11 @@ else
 	die "initramfs not found in chroot or rootfs"
 fi
 if command -v lsinitrd >/dev/null 2>&1; then
-	lsinitrd "${ISO_STAGING}/boot/initramfs-divinityos.img" | grep -q 'dmsquash-live-root' \
-		|| die "initramfs is missing dmsquash-live (live ISO would not boot)"
-	ok "initramfs contains dmsquash-live"
+	if lsinitrd "${ISO_STAGING}/boot/initramfs-divinityos.img" 2>/dev/null | grep -F 'dmsquash-live-root' >/dev/null; then
+		ok "initramfs contains dmsquash-live"
+	else
+		die "initramfs is missing dmsquash-live (live ISO would not boot)"
+	fi
 fi
 
 # microcode blobs, if present
