@@ -28,6 +28,7 @@ case "$choice" in
 	"Audio settings") exec pavucontrol ;;
 	"Network settings") exec nm-connection-editor ;;
 	"Bluetooth") exec blueman-manager ;;
+	"Bar settings (position/edge)") exec gothangelsos-bar-settings ;;
 	"Keybinds / help") exec gothangelsos-cheatsheet ;;
 	"Toggle panel") exec gothangelsos-rice --toggle-panel ;;
 	"Reload rice") exec gothangelsos-rice --force ;;

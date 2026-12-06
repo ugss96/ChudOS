@@ -33,7 +33,7 @@ window#waybar {
 window#waybar > box {
     background: @surface;
     border: 1px solid @border;
-    border-radius: 14px;
+    border-radius: 0;
     padding: 2px 8px;
     margin: 0;
 }

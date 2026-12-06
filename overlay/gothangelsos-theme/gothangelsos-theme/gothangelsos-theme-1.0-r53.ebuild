@@ -171,6 +171,7 @@ src_install() {
 	newexe "${FILESDIR}"/system/gothangelsos-settings gothangelsos-settings
 	newexe "${FILESDIR}"/system/gothangelsos-menu gothangelsos-menu
 	newexe "${FILESDIR}"/system/gothangelsos-actions gothangelsos-actions
+	newexe "${FILESDIR}"/system/gothangelsos-bar-settings gothangelsos-bar-settings
 	newexe "${FILESDIR}"/system/gothangelsos-cheatsheet gothangelsos-cheatsheet
 	newexe "${FILESDIR}"/system/gothangelsos-chafa-logo gothangelsos-chafa-logo
 	newexe "${FILESDIR}"/system/gothangelsos-music gothangelsos-music

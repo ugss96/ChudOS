@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+import json, os, subprocess, sys
+from pathlib import Path
+
+CFG = Path.home() / ".config/waybar/config.jsonc"
+STYLE = Path.home() / ".config/waybar/style.css"
+STATE = Path.home() / ".config/gothangelsos/bar.json"
+
+DEFAULT = {"position": "top", "edge": True}
+
+def load_state():
+    try:
+        return {**DEFAULT, **json.loads(STATE.read_text())}
+    except Exception:
+        return dict(DEFAULT)
+
+def save_state(st):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(st, indent=2) + "\n")
+
+def read_text(p):
+    try: return p.read_text()
+    except Exception: return ""
+
+def write_text(p, s):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(s)
+
+def apply_state(st):
+    pos = st.get("position","top")
+    edge = bool(st.get("edge", True))
+    # update config
+    cfg = read_text(CFG)
+    if not cfg:
+        return False, "No waybar config at ~/.config/waybar/config.jsonc"
+    import re
+    def rep(key, val):
+        nonlocal cfg
+        pattern = r'("'+re.escape(key)+r'"\s*:\s*)([^,\n]+)'
+        if re.search(pattern, cfg):
+            cfg = re.sub(pattern, r'\1'+val, cfg, count=1)
+        else:
+            # insert after position/height line
+            cfg = cfg.replace('"spacing":', f'"{key}": {val},\n    "spacing":',1)
+    rep("position", f'"{pos}"')
+    if edge:
+        for k in ["margin-top","margin-left","margin-right","margin-bottom"]:
+            rep(k, "0")
+    else:
+        m = "8" if pos in ("top","bottom") else "0"
+        side = "10" if pos in ("top","bottom") else "8"
+        rep("margin-top", side if pos=="top" else ("0" if pos=="bottom" else "8"))
+        rep("margin-bottom", side if pos=="bottom" else "0")
+        rep("margin-left", side if pos in ("top","bottom") else ("8" if pos=="left" else "0"))
+        rep("margin-right", side if pos in ("top","bottom") else ("8" if pos=="right" else "0"))
+    # width/height hints for vertical bars
+    if pos in ("left","right"):
+        rep("width", "44")
+        # keep height as is; waybar ignores in vertical sometimes
+    write_text(CFG, cfg)
+
+    # update style radius
+    style = read_text(STYLE)
+    if style:
+        radius = "0" if edge else "14px"
+        style2 = re.sub(r'(window#waybar\s*>\s*box\s*\{[^}]*?border-radius:\s*)([^;]+);',
+                        r'\g<1>'+radius+';', style, count=1, flags=re.S)
+        if style2 != style:
+            write_text(STYLE, style2)
+    save_state(st)
+    # restart waybar
+    subprocess.run(["pkill","-x","waybar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(["bash","-lc","nohup waybar -c '$HOME/.config/waybar/config.jsonc' -s '$HOME/.config/waybar/style.css' >/tmp/waybar.log 2>&1 & disown"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True, "Applied"
+
+def apply_only():
+    st = load_state()
+    ok, msg = apply_state(st)
+    print(msg)
+    return 0 if ok else 1
+
+def gui():
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk
+    except Exception as e:
+        # fallback to wofi
+        st = load_state()
+        opts = ["Top","Bottom","Left","Right","Toggle edge attach","Apply / Restart"]
+        p = subprocess.run(["wofi","--dmenu","-p","Bar position"], input=("\n".join(opts)).encode(), stdout=subprocess.PIPE)
+        choice = p.stdout.decode().strip().lower()
+        if choice in ("top","bottom","left","right"):
+            st["position"]=choice
+            apply_state(st)
+        elif choice.startswith("toggle"):
+            st["edge"]=not st.get("edge",True)
+            apply_state(st)
+        elif choice.startswith("apply"):
+            apply_state(st)
+        return 0
+
+    st = load_state()
+    win = Gtk.Window(title="GothAngelsOS Bar Settings")
+    win.set_default_size(360, 220)
+    win.set_border_width(16)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    win.add(box)
+
+    lbl = Gtk.Label(label="Waybar position")
+    lbl.set_xalign(0)
+    box.pack_start(lbl, False, False, 0)
+
+    combo = Gtk.ComboBoxText()
+    for p in ["top","bottom","left","right"]:
+        combo.append(p, p.capitalize())
+    combo.set_active_id(st.get("position","top"))
+    box.pack_start(combo, False, False, 0)
+
+    edge = Gtk.CheckButton(label="Attach to screen edge")
+    edge.set_active(bool(st.get("edge", True)))
+    box.pack_start(edge, False, False, 0)
+
+    note = Gtk.Label(label="Left/right are supported but may feel cramped depending on modules.")
+    note.set_xalign(0)
+    note.set_line_wrap(True)
+    note.set_opacity(0.7)
+    box.pack_start(note, False, False, 0)
+
+    btn_box = Gtk.Box(spacing=8)
+    box.pack_end(btn_box, False, False, 0)
+    apply_btn = Gtk.Button(label="Apply")
+    close_btn = Gtk.Button(label="Close")
+    btn_box.pack_end(close_btn, False, False, 0)
+    btn_box.pack_end(apply_btn, False, False, 0)
+
+    def on_apply(*_):
+        st["position"] = combo.get_active_id() or "top"
+        st["edge"] = edge.get_active()
+        ok,msg = apply_state(st)
+        if not ok:
+            d = Gtk.MessageDialog(transient_for=win, message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.OK, text=msg)
+            d.run(); d.destroy()
+
+    apply_btn.connect("clicked", on_apply)
+    close_btn.connect("clicked", lambda *_: Gtk.main_quit())
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--apply" in args:
+        sys.exit(apply_only())
+    sys.exit(gui())
