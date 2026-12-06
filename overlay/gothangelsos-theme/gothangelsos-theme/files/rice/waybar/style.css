@@ -230,6 +230,3 @@ tooltip label {
     background: rgba(232, 232, 232, 0.06);
     border-color: transparent;
 }
-    color: @accent;
-    border-color: @border-hover;
-}
