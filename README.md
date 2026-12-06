@@ -8,7 +8,7 @@ A lightweight, source-built gaming operating system based on **Gentoo** (OpenRC)
 
 | | |
 |---|---|
-| **Version** | 1.034 (Ashen) |
+| **Version** | 1.1 (Ashen) |
 | **Base** | Gentoo (OpenRC + elogind, GothAngelsOS overlay/profile) |
 | **Kernel** | `sys-kernel/gothangelsos-kernel` — 6.12.119 LTS + gaming-oriented tuning, `-gothangelsos` localversion |
 | **Init** | OpenRC (default) |
@@ -17,17 +17,13 @@ A lightweight, source-built gaming operating system based on **Gentoo** (OpenRC)
 | **Filesystem** | btrfs (default, subvolumes), ext4, xfs; LUKS2 option |
 | **Bootloader** | GRUB2 (BIOS + UEFI) |
 | **Arch** | amd64 (64-bit image, `ABI_X86="64"`) |
-| **ISO** | `gothangelsos-1.034-Ashen-amd64.iso` |
+| **ISO** | `gothangelsos-1.1-Ashen-amd64.iso` |
 
-**`v1.034` is a fresh ISO.** It folds in the 6.12.119 LTS security kernel and the
-corrected boot chain from `v1.03.1`–`v1.03.3`, plus the newest rice: fitted
-Discord/Spotify glass menus, red `@mention` rows and solid-white player text.
-Existing 1.03 systems get the same tree with
-`sudo gothangelsos-update`.
+**`v1.1` is a fresh GothAngelsOS ISO.** It carries the full GothAngelsOS rebrand (renamed repo, binaries, configs, installer, and assets), the pentagram fastfetch logo, lightweight quick actions/cheatsheet menus, and compatibility fallbacks for mixed installs. Existing systems can pull source changes with `sudo gothangelsos-update` after switching to the GothAngelsOS repo.
 
 GothAngelsOS aims for a fast, gaming-focused desktop with one consistent greyscale look — floating rounded top-bar capsules, near-opaque panels and rounded windows — prebuilt desktop/gaming essentials, and a simple update flow on top of Gentoo/Portage.
 
-## What’s in 1.034
+## What’s in 1.1
 
 - **Clean rebuild:** built from a fresh stage3 chroot populated only from this repository, so no maintainer accounts, browser profiles, game saves or local overrides are baked into the image. The theme is `gothangelsos-theme-1.0-r52` with `gothangelsos-theme-1.0-r49` installers still upgradeable via `sudo gothangelsos-update`.
 - **Hyprland config that actually loads:** Hyprland 0.57 reads `~/.config/hypr/hyprland.lua` and ignores `hyprland.conf`. The rice is now a Lua config plus a `gothangelsos-colors.lua` palette module, with `~/.config/hypr/local.lua` loaded for personal tweaks.
@@ -40,7 +36,7 @@ GothAngelsOS aims for a fast, gaming-focused desktop with one consistent greysca
 - **Hyprland UI:** near-opaque top bar (waybar) — left: clickable workspace boxes and window title; centre: mpris pill (icon, title and artist only — no stuck track time, no playlist name) that follows Spotify first and then BetterSoundCloud, and toggles the music dropdown; right: ▧ waypaper, ⟳ update badge, clock, tray, ▾ performance, ⏻ power. `gothangelsos-menu` backs Super+D / Super+R, Super+M toggles a compact 340×340 music card with lightly frosted cover art, a spinning vinyl whose centre label is the current cover, bold pure black/white title/artist at the top left, an elapsed/total progress bar with borderless playback buttons directly beneath it, and a slim flat vertical volume bar on the right edge. `gothangelsos-stats` opens the corner performance panel. Both dropdowns dismiss on outside click.
 - **Updates & packaging:** updates are not automatic — run `sudo gothangelsos-update` yourself when the Waybar badge appears. `gothangelsos-update` handles sync/@world/depclean/config/kernel+GRUB/flatpak/rice. Gentoo x86-64-v3 binpkgs are used by default via `--getbinpkg`, with `--fast`, `--strict-use`, `--buildpkg` and `--no-compile` controls; third-party overlays ship in the image so @world stays resolvable.
 
-> **Plasma & X11:** regular Plasma 6.8.3 in this image is **Wayland-only** (`startplasma-wayland`, no `startplasma-x11` / Plasma X11 session). X11 Plasma is not available in 1.034 without adding X11 session packages.
+> **Plasma & X11:** regular Plasma 6.8.3 in this image is **Wayland-only** (`startplasma-wayland`, no `startplasma-x11` / Plasma X11 session). X11 Plasma is not available in 1.1 without adding X11 session packages.
 
 ## Colourways (dynamic accents)
 
@@ -94,13 +90,13 @@ Download the latest release ISO (split parts + checksums): **[Releases](https://
 
 Reassemble and verify (Linux/macOS):
 ```bash
-cat gothangelsos-1.034-Ashen-amd64.iso.part-* > gothangelsos-1.034-Ashen-amd64.iso
+cat gothangelsos-1.1-Ashen-amd64.iso.part-* > gothangelsos-1.1-Ashen-amd64.iso
 sha256sum -c SHA256SUMS.txt
 ```
 
 Windows (PowerShell/CMD):
 ```bat
-copy /b gothangelsos-1.034-Ashen-amd64.iso.part-* gothangelsos-1.034-Ashen-amd64.iso
+copy /b gothangelsos-1.1-Ashen-amd64.iso.part-* gothangelsos-1.1-Ashen-amd64.iso
 ```
 
 Flash with Ventoy, Rufus, balenaEtcher, or `dd` (UEFI supported). Boot the live medium and run:
@@ -169,7 +165,7 @@ sudo ./build.sh iso        # squashfs/initramfs/GRUB hybrid ISO
 sudo ./build.sh all
 ```
 
-Output: `build/gothangelsos-1.034-Ashen-amd64.iso`
+Output: `build/gothangelsos-1.1-Ashen-amd64.iso`
 
 See [`docs/BUILD.md`](docs/BUILD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/RELEASE.md`](docs/RELEASE.md) for details. If you are maintaining GothAngelsOS or pushing out updates, start with [`docs/MAINTENANCE.txt`](docs/MAINTENANCE.txt).
 
@@ -182,7 +178,7 @@ See [`docs/BUILD.md`](docs/BUILD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE
 
 ## Roadmap
 
-Planned work beyond 1.034 is tracked in [`ROADMAP.md`](ROADMAP.md) (multilib/native Steam, encryption/install UX improvements, handheld support, richer UI shell experiments, etc.).
+Planned work beyond 1.1 is tracked in [`ROADMAP.md`](ROADMAP.md) (multilib/native Steam, encryption/install UX improvements, handheld support, richer UI shell experiments, etc.).
 
 ## License
 

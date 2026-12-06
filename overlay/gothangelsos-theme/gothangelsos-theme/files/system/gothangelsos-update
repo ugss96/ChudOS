@@ -28,7 +28,7 @@
 #   gothangelsos-update --quiet         only warnings and the summary
 set -uo pipefail
 
-VERSION="1.034"
+VERSION="1.1"
 LOG="/var/log/gothangelsos-update.log"
 STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 

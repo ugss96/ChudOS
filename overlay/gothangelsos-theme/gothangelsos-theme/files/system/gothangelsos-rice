@@ -20,7 +20,7 @@ set -Eeuo pipefail
 
 readonly RICE_SRC="/usr/share/gothangelsos/rice"
 readonly WALL_DIR="/usr/share/gothangelsos/wallpaper"
-readonly VERSION="1.034"
+readonly VERSION="1.1"
 
 # XDG defaults restored by `gothangelsos-rice`, and therefore by `gothangelsos-update`.
 # We set only GothAngelsOS-owned keys so custom handlers (Discord, Mornye, ...) stay.

@@ -3,7 +3,7 @@
 # the default in 23.0). Everything below is what makes GothAngelsOS different.
 
 GOTHANGELOSOS_OS="1"
-GOTHANGELOSOS_VERSION="1.034"
+GOTHANGELOSOS_VERSION="1.1"
 
 # Init and session. OpenRC + elogind; systemd is masked by use.mask.
 USE="elogind -systemd"

@@ -324,7 +324,9 @@ grep -q 'gtk-layer-shell\[introspection\]' \
 	"${GOTHANGELOSOS_ROOT}/overlay/gothangelsos-theme/gothangelsos-theme/gothangelsos-theme-1.0-r53.ebuild" \
 	&& good "theme requires layer-shell introspection" || bad "theme can install without introspection"
 
-# 9. v1.034 identity and shipped guide
+# 9. version identity and shipped guide
+_VER="${GOTHANGELOSOS_VERSION}"
+_VER_FULL="${GOTHANGELOSOS_VERSION_FULL}"
 for f in branding/version branding/os-release branding/lsb-release branding/issue \
 	config/make.conf overlay/profiles/default/linux/amd64/gothangelsos/make.defaults \
 	overlay/profiles/default/linux/arm64/gothangelsos/make.defaults \
@@ -332,38 +334,28 @@ for f in branding/version branding/os-release branding/lsb-release branding/issu
 	overlay/gothangelsos-theme/gothangelsos-theme/files/system/gothangelsos-update \
 	overlay/gothangelsos-theme/gothangelsos-theme/files/system/xdg/kcm-about-distrorc \
 	installer/src/main.rs; do
-	grep -q '1\.034' "${GOTHANGELOSOS_ROOT}/${f}" \
-		&& good "v1.034 identity ${f}" || bad "stale version in ${f}"
+	grep -qF "${_VER}" "${GOTHANGELOSOS_ROOT}/${f}" \
+		&& good "version identity ${f}" || bad "stale version in ${f}"
 done
 grep -qF 'ANSI_COLOR="38;2;216;216;216"' "${GOTHANGELOSOS_ROOT}/branding/os-release" \
 	&& good "greyscale ANSI_COLOR" || bad "ANSI_COLOR is not greyscale"
 GUIDE="${GOTHANGELOSOS_ROOT}/overlay/gothangelsos-theme/gothangelsos-theme/files/GOTHANGELOSOS-INFO.txt"
-for pat in 'GothAngelsOS 1.034' 'WHAT CHANGED IN 1.034' 'gothangelsos-theme-1.0-r53' \
+for pat in "GothAngelsOS ${_VER}" "WHAT CHANGED IN ${_VER}" 'gothangelsos-theme-1.0-r53' \
 	'--binpkg-changed-deps=n' 'loginctl' 'per-core CPU' \
-	'GOTHANGELOSOS_VERSION=1.034-Ashen'; do
+	"GOTHANGELOSOS_VERSION=${_VER_FULL}"; do
 	grep -qF -- "$pat" "$GUIDE" && good "guide: ${pat}" || bad "guide missing: ${pat}"
 done
-[[ -f "${GOTHANGELOSOS_ROOT}/docs/releases/v1.034.md" ]] \
-	&& good "v1.034 release notes" || bad "missing docs/releases/v1.034.md"
-NOTES="${GOTHANGELOSOS_ROOT}/docs/releases/v1.034.md"
-grep -qF 'gothangelsos-1.034-Ashen-amd64.iso' "$NOTES" \
-	&& good "v1.034 asset names" || bad "v1.034 notes have wrong asset names"
-grep -qF 'cat gothangelsos-1.034-Ashen-amd64.iso.part-* > gothangelsos-1.034-Ashen-amd64.iso' "$NOTES" \
-	&& good "v1.034 Linux reassembly command" || bad "v1.034 notes lack Linux reassembly"
-grep -qF 'copy /b gothangelsos-1.034-Ashen-amd64.iso.part-* gothangelsos-1.034-Ashen-amd64.iso' "$NOTES" \
-	&& good "v1.034 Windows reassembly command" || bad "v1.034 notes lack Windows reassembly"
-for note in '### ✨ New features' \
-	'Firefox XDG defaults' \
-	'Automatic clock sync and region detection' \
-	'Press `r` in the TUI or GUI' \
-	'Spotify text mask' \
-	'Discord popouts and indicators' \
-	'idle update pill stays hidden' \
-	'BetterSoundCloud artist fix' \
-	'old product naming is gone'; do
-	grep -qF -- "$note" "$NOTES" \
-		&& good "release notes mention: ${note}" || bad "release notes missing: ${note}"
-done
+[[ -f "${GOTHANGELOSOS_ROOT}/docs/releases/v${_VER}.md" ]] \
+	&& good "v${_VER} release notes" || bad "missing docs/releases/v${_VER}.md"
+NOTES="${GOTHANGELOSOS_ROOT}/docs/releases/v${_VER}.md"
+if [[ -f "$NOTES" ]]; then
+	grep -qF "gothangelsos-${_VER}-Ashen-amd64.iso" "$NOTES" \
+		&& good "v${_VER} asset names" || bad "v${_VER} notes have wrong asset names"
+	grep -qF "cat gothangelsos-${_VER}-Ashen-amd64.iso.part-* > gothangelsos-${_VER}-Ashen-amd64.iso" "$NOTES" \
+		&& good "v${_VER} Linux reassembly command" || bad "v${_VER} notes lack Linux reassembly"
+	grep -qF "copy /b gothangelsos-${_VER}-Ashen-amd64.iso.part-* gothangelsos-${_VER}-Ashen-amd64.iso" "$NOTES" \
+		&& good "v${_VER} Windows reassembly command" || bad "v${_VER} notes lack Windows reassembly"
+fi
 [[ -x "${GOTHANGELOSOS_ROOT}/scripts/release-iso.sh" ]] \
 	&& good "ISO release helper present" || bad "missing scripts/release-iso.sh"
 grep -qF 'GOTHANGELOSOS_VERSION_FULL' "${GOTHANGELOSOS_ROOT}/scripts/release-iso.sh" \

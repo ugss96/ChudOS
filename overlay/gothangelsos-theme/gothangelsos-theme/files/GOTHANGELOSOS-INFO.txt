@@ -1,4 +1,4 @@
-GothAngelsOS 1.034 "Ashen" — system information
+GothAngelsOS 1.1 "Ashen" — system information
 ========================================
 
 Everything important about this installed system, in one file.
@@ -7,7 +7,7 @@ Repo copy:      overlay/gothangelsos-theme/gothangelsos-theme/files/GOTHANGELOSO
 
 RELEASE / IDENTITY
 ------------------
-- Version      : GothAngelsOS 1.034 "Ashen"
+- Version      : GothAngelsOS 1.1 "Ashen"
 - Base         : Gentoo Linux, OpenRC + elogind (no systemd)
 - Kernel       : sys-kernel/gothangelsos-kernel 6.12.119 LTS, localversion "-gothangelsos"
 - Architecture : amd64, 64-bit only (ABI_X86="64", no multilib)
@@ -17,9 +17,9 @@ RELEASE / IDENTITY
 - Installer    : gothangelsos-installer (Rust TUI + optional egui GUI)
 - Filesystems  : btrfs (default, subvolumes + zstd), ext4, xfs; optional LUKS2
 - Bootloader   : GRUB2 (BIOS and UEFI)
-- ISO          : gothangelsos-1.034-Ashen-amd64.iso (split parts + SHA256SUMS.txt)
+- ISO          : gothangelsos-1.1-Ashen-amd64.iso (split parts + SHA256SUMS.txt)
 - Source       : https://github.com/ugss96/GothAngelsOS
-- Release file : /etc/os-release and /etc/gothangelsos-release both report 1.034
+- Release file : /etc/os-release and /etc/gothangelsos-release both report 1.1
 
 QUICK START
 -----------
@@ -33,7 +33,7 @@ QUICK START
    the polkit agent start automatically.
 5. Update with `sudo gothangelsos-update`.
 
-WHAT CHANGED IN 1.034
+WHAT CHANGED IN 1.1
 ---------------------
 This is a fresh ISO release that supersedes the 1.03 medium. It ships the
 6.12.119 LTS kernel and the corrected boot chain from the source-only
@@ -104,7 +104,7 @@ a theme update so the session picks up the new files.
   and `--no-compile`. It still refuses to force a binary with wrong USE flags:
   `-G`, `-K` and `--binpkg-respect-use=n` are deliberately not used.
 - Installer, Manifest, kernel-fragment, build-script and watcher audit defects
-  were corrected, and the shipped guide and release notes now describe 1.034.
+  were corrected, and the shipped guide and release notes now describe 1.1.
 
 RECENT THEME REVISIONS (r41-r53)
 --------------------------------
@@ -148,7 +148,7 @@ RECENT THEME REVISIONS (r41-r53)
   Firefox as the default browser for `http`, `https`, `text/html` and XHTML via
   `xdg-mime`/`xdg-settings`, while leaving custom handlers such as Discord and
   Mornye alone. `gothangelsos-update` re-applies those XDG defaults on every run.
-  v1.034 ISOs still ship r52; r53 reaches them through the normal updater.
+  v1.1 ISOs still ship r52; r53 reaches them through the normal updater.
 
 WHAT CHANGED IN 1.01
 --------------------
@@ -302,7 +302,7 @@ First stable release, rebuilt from the 1.022 tree with the final audit fixes:
 EXPECTED BEHAVIOUR
 ------------------
 Boot / live medium
-- The banner reads "GothAngelsOS 1.034 (Ashen) — live medium".
+- The banner reads "GothAngelsOS 1.1 (Ashen) — live medium".
 - Nothing is written to disk until the summary is confirmed.
 - The installer progress panel stays inside its border, keeps the "%" sign,
   and shows one consistent bar: red 0-25%, light red/orange 26-50%, yellow
@@ -760,18 +760,18 @@ GothAngelsOS system, as root:
   ./build.sh kernel
   ./build.sh rootfs             # includes this GOTHANGELOSOS-INFO.txt via gothangelsos-theme
   bash scripts/50-check.sh      # source regression guards: must report 0 problems
-  ./build.sh iso                # build/gothangelsos-1.034-Ashen-amd64.iso
+  ./build.sh iso                # build/gothangelsos-1.1-Ashen-amd64.iso
 
 Verify before publishing: `gothangelsos-update --check`, `waypaper --help`,
 `gothangelsos-stats` core/RAM output, and that the ISO's `gothangelsos/version` matches
-`GOTHANGELOSOS_VERSION=1.034-Ashen`. Keep the USB stick mounted, then copy the ISO over
+`GOTHANGELOSOS_VERSION=1.1-Ashen`. Keep the USB stick mounted, then copy the ISO over
 the old one on Ventoy (and refresh `gothangelsos-version.txt`), split it for GitHub,
-verify `sha256sum -c SHA256SUMS.txt`, and publish a **new** `v1.034` release with
-`gh release create v1.034 --notes-file docs/releases/v1.034.md --latest ...`.
+verify `sha256sum -c SHA256SUMS.txt`, and publish a **new** `v1.1` release with
+`gh release create v1.1 --notes-file docs/releases/v1.1.md --latest ...`.
 Keep `v1.01` and `v1.03` untouched as historical releases. Never shut the machine down
 as part of a release; only reboot when you deliberately test the new kernel.
 
-Source of truth for identity is `branding/version` (`GOTHANGELOSOS_VERSION="1.034"`).
+Source of truth for identity is `branding/version` (`GOTHANGELOSOS_VERSION="1.1"`).
 Maintenance fixes that must reach installed machines need a new package
 revision (`gothangelsos-theme-1.0-r53`) and a new tag; `gothangelsos-update` refreshes the
 overlay from `main`, so commit and push the source before publishing assets.
