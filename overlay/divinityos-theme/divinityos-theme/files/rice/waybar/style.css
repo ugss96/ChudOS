@@ -77,13 +77,12 @@ tooltip label {
 #custom-update {
     color: @accent;
     padding: 0 10px;
-    border-color: rgba(255, 255, 255, 0.75);
 }
 
 #custom-update.available {
     color: #FFFFFF;
-    border-color: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
+    background: rgba(232, 232, 232, 0.08);
+    border-radius: 8px;
 }
 
 #custom-update:hover {

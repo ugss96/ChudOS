@@ -29,20 +29,24 @@ def write_text(p, s):
 def apply_state(st):
     pos = st.get("position","top")
     edge = bool(st.get("edge", True))
-    # update config
     cfg = read_text(CFG)
     if not cfg:
         return False, "No waybar config at ~/.config/waybar/config.jsonc"
-    import re
+    import re, time
     def rep(key, val):
         nonlocal cfg
-        pattern = r'("'+re.escape(key)+r'"\s*:\s*)([^,\n]+)'
+        pattern = r'("'+re.escape(key)+r'"\s*:\s*)(-?\d+|"[^"]*"|true|false|null)'
         if re.search(pattern, cfg):
             cfg = re.sub(pattern, r'\1'+val, cfg, count=1)
         else:
-            # insert after position/height line
             cfg = cfg.replace('"spacing":', f'"{key}": {val},\n    "spacing":',1)
     rep("position", f'"{pos}"')
+    if pos in ("left","right"):
+        rep("height", "0")
+        rep("width", "52")
+    else:
+        rep("height", "42")
+        rep("width", "0")
     if edge:
         for k in ["margin-top","margin-left","margin-right","margin-bottom"]:
             rep(k, "0")
@@ -57,13 +61,8 @@ def apply_state(st):
             rep("margin-bottom", "8")
             rep("margin-left", "8" if pos=="left" else "0")
             rep("margin-right", "8" if pos=="right" else "0")
-    # width/height hints for vertical bars
-    if pos in ("left","right"):
-        rep("width", "44")
-        # keep height as is; waybar ignores in vertical sometimes
     write_text(CFG, cfg)
 
-    # update style radius
     style = read_text(STYLE)
     if style:
         radius = "0" if edge else "14px"
@@ -72,11 +71,12 @@ def apply_state(st):
         if style2 != style:
             write_text(STYLE, style2)
     save_state(st)
-    # restart waybar
+    # restart waybar reliably
     subprocess.run(["pkill","-x","waybar"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.3)
     subprocess.Popen(["bash","-lc","nohup waybar -c '$HOME/.config/waybar/config.jsonc' -s '$HOME/.config/waybar/style.css' >/tmp/waybar.log 2>&1 & disown"],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return True, "Applied"
+    return True, f"Applied ({pos}, {'edge' if edge else 'floating'})"
 
 def apply_only():
     st = load_state()

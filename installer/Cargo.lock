@@ -865,6 +865,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "divinityos-installer"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "crossterm",
+ "eframe",
+ "egui",
+ "libc",
+ "ratatui",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+]
+
+[[package]]
 name = "dlib"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1407,21 +1422,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2c4ee00b289aba7a9e5306d57c2d05499b2e5dc427f84ac708bd2c090212cf3e"
 dependencies = [
  "gl_generator",
-]
-
-[[package]]
-name = "divinityos-installer"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "crossterm",
- "eframe",
- "egui",
- "libc",
- "ratatui",
- "serde",
- "thiserror 2.0.21",
- "toml",
 ]
 
 [[package]]
