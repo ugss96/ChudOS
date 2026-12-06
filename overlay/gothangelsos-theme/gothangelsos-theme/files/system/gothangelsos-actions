@@ -17,7 +17,7 @@ choice=$(printf '%s\n' \
 	"Reload rice" \
 	"Lock screen" \
 	"Logout menu" \
-	| wofi --dmenu --prompt "GothAngelsOS Actions" --width 420 --height 430 2>/dev/null) || exit 0
+	| wofi --dmenu --prompt "⛧ GothAngelsOS Actions" --width 420 --height 430 2>/dev/null) || exit 0
 
 case "$choice" in
 	"Screenshot region") exec gothangelsos-shot region ;;

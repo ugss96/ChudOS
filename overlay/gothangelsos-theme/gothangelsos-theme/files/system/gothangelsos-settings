@@ -33,7 +33,7 @@ if command -v wofi >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
 		"Quick actions" \
 		"Keybinds / help" \
 		"Power / session (wlogout)" \
-		| wofi --dmenu --prompt "GothAngelsOS Settings" --width 420 --height 430 2>/dev/null)
+		| wofi --dmenu --prompt "⛧ GothAngelsOS Settings" --width 420 --height 430 2>/dev/null)
 
 	case "$choice" in
 		"Display settings (wdisplays)") exec wdisplays ;;

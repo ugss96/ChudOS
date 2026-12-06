@@ -83,7 +83,7 @@ awk -F'\t' '!seen[$1]++' "$map" >"$work/unique"
 # exactly one desktop id, even when two vendors ship the same Name.
 awk -F'\t' 'NR==FNR{count[$2]++;next}{display=$2;if(count[$2]>1)display=display " [" $1 "]"; print display "\t" $1}' "$work/unique" "$work/unique" | LC_ALL=C sort -t"$(printf '\t')" -k1,1 -u >"$work/menu"
 
-choice=$(cut -f1 "$work/menu" | wofi --dmenu --prompt "Applications") || exit 0
+choice=$(cut -f1 "$work/menu" | wofi --dmenu --prompt "⛧ Applications") || exit 0
 [ -n "$choice" ] || exit 0
 
 id=$(awk -F'\t' -v s="$choice" '$1==s { print $2; exit }' "$work/menu")
