@@ -107,12 +107,37 @@ def gui():
 
     st = load_state()
     win = Gtk.Window(title="DivinityOS Bar Settings")
-    win.set_default_size(360, 220)
-    win.set_border_width(16)
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    win.set_default_size(420, 260)
+    win.set_border_width(20)
+    try:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(b"""
+        window { background: #0b0b0b; color: #d8d8d8; }
+        label { color: #d8d8d8; }
+        button { background: #1a1a1a; color: #e8e8e8; border: 1px solid #333; border-radius: 8px; padding: 6px 14px; }
+        button:hover { background: #2a2a2a; }
+        combobox text, combobox button.combo { background: #141414; color: #e8e8e8; border: 1px solid #333; border-radius: 8px; }
+        checkbutton { color: #d8d8d8; }
+        """)
+        Gtk.StyleContext.add_provider_for_screen(win.get_screen(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    except Exception:
+        pass
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     win.add(box)
 
-    lbl = Gtk.Label(label="Waybar position")
+    title = Gtk.Label(label="⛧ Bar Settings")
+    title.set_xalign(0)
+    title.set_markup("<span size='large' weight='bold' foreground='#e8e8e8'>⛧ Bar Settings</span>")
+    box.pack_start(title, False, False, 0)
+
+    sub = Gtk.Label(label="Choose where the Waybar sits and whether it hugs the screen edge.")
+    sub.set_xalign(0)
+    sub.set_line_wrap(True)
+    sub.set_opacity(0.75)
+    box.pack_start(sub, False, False, 0)
+
+    lbl = Gtk.Label(label="Position")
     lbl.set_xalign(0)
     box.pack_start(lbl, False, False, 0)
 
@@ -126,10 +151,10 @@ def gui():
     edge.set_active(bool(st.get("edge", True)))
     box.pack_start(edge, False, False, 0)
 
-    note = Gtk.Label(label="Left/right are supported but may feel cramped depending on modules.")
+    note = Gtk.Label(label="Left/right are supported but may feel cramped with the current horizontal modules.")
     note.set_xalign(0)
     note.set_line_wrap(True)
-    note.set_opacity(0.7)
+    note.set_opacity(0.65)
     box.pack_start(note, False, False, 0)
 
     btn_box = Gtk.Box(spacing=8)
