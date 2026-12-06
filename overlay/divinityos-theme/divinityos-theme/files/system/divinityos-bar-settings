@@ -37,7 +37,7 @@ def apply_state(st):
         nonlocal cfg
         pattern = r'("'+re.escape(key)+r'"\s*:\s*)(-?\d+|"[^"]*"|true|false|null)'
         if re.search(pattern, cfg):
-            cfg = re.sub(pattern, r'\1'+val, cfg, count=1)
+            cfg = re.sub(pattern, r'\g<1>'+val, cfg, count=1)
         else:
             cfg = cfg.replace('"spacing":', f'"{key}": {val},\n    "spacing":',1)
     rep("position", f'"{pos}"')
