@@ -399,8 +399,8 @@ for i = 1, 10 do
 	hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 -- Super + scroll: cycle only workspaces 1-5 (wraps 5 -> 1 and 1 -> 5).
-hl.bind(mod .. " + mouse_down", hl.dsp.exec_cmd("/usr/bin/gothangelsos-workspace-scroll down"))
-hl.bind(mod .. " + mouse_up",   hl.dsp.exec_cmd("/usr/bin/gothangelsos-workspace-scroll up"))
+hl.bind(mod .. " + mouse_down", hl.dsp.exec_cmd("gothangelsos-workspace-scroll down"))
+hl.bind(mod .. " + mouse_up",   hl.dsp.exec_cmd("gothangelsos-workspace-scroll up"))
 hl.bind(mod .. " + Tab",        hl.dsp.focus({ workspace = "previous" }))
 
 -- Mouse
