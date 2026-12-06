@@ -1,4 +1,4 @@
-# GothAngelsOS — build artifacts that must never be committed.
+# DivinityOS — build artifacts that must never be committed.
 
 # The whole build scratch tree (stage3, portage snapshot, chroot, rootfs, ISO).
 /build/

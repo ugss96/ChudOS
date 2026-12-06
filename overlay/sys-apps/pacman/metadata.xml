@@ -9,8 +9,8 @@
     <bugtracker>https://bugs.archlinux.org/</bugtracker>
   </upstream>
   <description>
-    pacman is the package manager used to install applications on a GothAngelsOS
-    system. It is packaged locally by GothAngelsOS in the ::gothangelsos overlay; applications
+    pacman is the package manager used to install applications on a DivinityOS
+    system. It is packaged locally by DivinityOS in the ::divinityos overlay; applications
     are installed with pacman -S from the Arch repositories configured in
     /etc/pacman.conf, not through an ::arch ebuild repository.
   </description>

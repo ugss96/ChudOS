@@ -1,6 +1,0 @@
-[General]
-Name=GothAngelsOS
-LogoPath=/usr/share/gothangelsos/logo.svg
-Website=https://github.com/ugss96/GothAngelsOS
-Version=1.1 "Ashen"
-Variant=Hyprland / KDE Plasma

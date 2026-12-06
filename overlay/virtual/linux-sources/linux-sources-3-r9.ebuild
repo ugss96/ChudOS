@@ -11,7 +11,7 @@ IUSE="firmware"
 RDEPEND="
 	firmware? ( sys-kernel/linux-firmware )
 	|| (
-		sys-kernel/gothangelsos-kernel-sources
+		sys-kernel/divinityos-kernel-sources
 		sys-kernel/gentoo-sources
 		sys-kernel/vanilla-sources
 		sys-kernel/git-sources

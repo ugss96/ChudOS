@@ -1,0 +1,51 @@
+/* DivinityOS GTK4 overrides — Ashen greyscale on top of Adwaita-dark.
+ * GTK4 renamed most of the CSS; keep this to colours and radii only. */
+
+@define-color accent_color        #E8E8E8;
+@define-color accent_bg_color     #E8E8E8;
+@define-color accent_fg_color     #000000;
+@define-color window_bg_color     #000000;
+@define-color window_fg_color     #D8D8D8;
+@define-color view_bg_color       #000000;
+@define-color view_fg_color       #D8D8D8;
+@define-color headerbar_bg_color  #000000;
+@define-color headerbar_fg_color  #D8D8D8;
+@define-color sidebar_bg_color    #000000;
+@define-color card_bg_color       #0a0a0a;
+@define-color popover_bg_color    #000000;
+@define-color dialog_bg_color     #000000;
+@define-color borders             rgba(232, 232, 232, 0.20);
+@define-color warning_color       #fbbf24;
+@define-color error_color         #f87171;
+@define-color success_color       #c2c2c2;
+
+window, .background { background-color: @window_bg_color; color: @window_fg_color; }
+
+headerbar {
+    background-color: @headerbar_bg_color;
+    box-shadow: none;
+    border-bottom: 1px solid @borders;
+}
+
+button {
+    border-radius: 9px;
+    box-shadow: none;
+    background-image: none;
+    border: 1px solid @borders;
+    transition: all 140ms ease;
+}
+button:hover { background-color: rgba(232, 232, 232, 0.10); }
+button:checked, button:active {
+    background-color: rgba(232, 232, 232, 0.20);
+    border-color: rgba(232, 232, 232, 0.35);
+}
+button.suggested-action { background-color: @accent_bg_color; color: @accent_fg_color; }
+
+entry, textview { border-radius: 9px; border: 1px solid @borders; caret-color: @accent_color; }
+entry:focus, textview:focus { border-color: rgba(232, 232, 232, 0.35); }
+
+selection { background-color: rgba(232, 232, 232, 0.20); color: #E8E8E8; }
+popover, popover > contents { border-radius: 12px; border: 1px solid @borders; }
+tooltip { border-radius: 8px; }
+switch:checked > slider { background-color: @accent_fg_color; }
+switch:checked { background-color: @accent_bg_color; }

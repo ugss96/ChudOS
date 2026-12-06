@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# divinityos-dotfiles — choose the desktop look (dotfiles profile).
+#
+#   divinityos-dotfiles --list
+#   divinityos-dotfiles --apply mono|ashen|jakoolit|minimal [--system] [--force]
+#
+# mono      floating rounded monochrome pills + grayscale kitty + mako (default)
+# ashen     the base DivinityOS rice (legacy look)
+# jakoolit  JaKooLit-inspired frosted glass top bar
+# minimal   a plain, low-resource top bar
+#
+# A profile may ship any of these trees, which are copied over the matching
+# ~/.config/<name> directory:
+#
+#   waybar/  kitty/  mako/  rofi/  foot/
+#
+# --system applies to /etc/skel, /root and every /home/* (run as root).
+set -Eeuo pipefail
+
+SRC=/usr/share/divinityos/dotfiles
+STATE=/etc/divinityos/dotfiles.conf
+PROFILE=""
+SYSTEM=0
+FORCE=0
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'divinityos-dotfiles: %s\n' "$*" >&2; exit 1; }
+
+profiles() { printf 'mono\nashen\njakoolit\nminimal\n'; }
+
+describe() {
+	case "$1" in
+		mono)     printf 'floating rounded monochrome pills, grayscale kitty and mako (default)' ;;
+		ashen)    printf 'base DivinityOS rice (legacy look)' ;;
+		jakoolit) printf 'JaKooLit-inspired frosted top bar' ;;
+		minimal)  printf 'plain low-resource top bar' ;;
+	esac
+}
+
+apply_home() {
+	local home="$1" profile="$2" force="$3"
+	[[ -d "$home" ]] || return 0
+	local wb="$home/.config/waybar"
+	mkdir -p "$wb"
+
+	# Always keep the base rice (hyprland, kitty, fastfetch, portals) present.
+	if [[ -x /usr/bin/divinityos-rice ]]; then
+		HOME="$home" /usr/bin/divinityos-rice --ensure >/dev/null 2>&1 || true
+	fi
+
+	if [[ "$profile" == "ashen" ]]; then
+		printf 'ashen\n' > "$home/.config/divinityos-dotfiles" 2>/dev/null || true
+		return 0
+	fi
+
+	local src="$SRC/$profile"
+	[[ -d "$src" ]] || die "profile '$profile' is not installed"
+
+	# Copy every config tree the profile ships. A profile that only changes
+	# the bar (jakoolit, minimal) leaves kitty/mako exactly as the rice set
+	# them; mono replaces all three.
+	local tree name
+	for tree in "$src"/*/; do
+		[[ -d "$tree" ]] || continue
+		name="$(basename -- "$tree")"
+		local dest="$home/.config/$name"
+		mkdir -p "$dest"
+		local f
+		for f in "$tree"*; do
+			[[ -f "$f" ]] || continue
+			if [[ -f "$dest/$(basename -- "$f")" && $force -eq 0 ]]; then
+				cp -a "$dest/$(basename -- "$f")" "$dest/$(basename -- "$f").divinityos-orig" 2>/dev/null || true
+			fi
+			install -m 0644 "$f" "$dest/$(basename -- "$f")"
+		done
+	done
+
+	printf '%s\n' "$profile" > "$home/.config/divinityos-dotfiles"
+	if [[ $EUID -eq 0 ]]; then
+		local owner
+		owner="$(stat -c '%u:%g' "$home")"
+		chown -R "$owner" "$home/.config" "$home/.local/state/divinityos" 2>/dev/null || true
+	fi
+}
+
+case "${1:-}" in
+	--list|-l)
+		for p in $(profiles); do printf '%-10s %s\n' "$p" "$(describe "$p")"; done
+		exit 0
+		;;
+	--apply) PROFILE="${2:-}"; shift 2 || true ;;
+	-h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	*) die "usage: divinityos-dotfiles --apply mono|ashen|jakoolit|minimal [--system] [--force]" ;;
+esac
+
+case "$PROFILE" in ashen|jakoolit|minimal|mono) ;; *) die "unknown profile: ${PROFILE:-<empty>}" ;; esac
+for a in "$@"; do
+	case "$a" in
+		--system) SYSTEM=1 ;;
+		--force) FORCE=1 ;;
+	esac
+done
+
+if [[ $SYSTEM -eq 1 ]]; then
+	[[ $EUID -eq 0 ]] || die "--system must run as root"
+	mkdir -p /etc/skel
+	apply_home /etc/skel "$PROFILE" 1
+	apply_home /root "$PROFILE" "$FORCE"
+	for d in /home/*; do [[ -d "$d" ]] && apply_home "$d" "$PROFILE" "$FORCE"; done
+	mkdir -p "$(dirname "$STATE")"
+	printf 'profile=%s\n' "$PROFILE" > "$STATE"
+	say "DivinityOS dotfiles profile: $PROFILE (system)"
+else
+	apply_home "$HOME" "$PROFILE" "$FORCE"
+	say "DivinityOS dotfiles profile: $PROFILE"
+	pgrep -x waybar >/dev/null 2>&1 && { pkill -x waybar; sleep 1; }
+	[[ -n "${WAYLAND_DISPLAY:-}" ]] && { ( waybar >/tmp/waybar.log 2>&1 & ) || true; }
+fi

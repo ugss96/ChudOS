@@ -1,6 +1,6 @@
-# GothAngelsOS installer — convenience targets.
+# DivinityOS installer — convenience targets.
 #
-#   make release    optimised binary in target/release/gothangelsos-installer
+#   make release    optimised binary in target/release/divinityos-installer
 #   make debug      debug binary
 #   make vendor     refresh vendor/ for offline builds (needs network)
 #   make lint       clippy, warnings are errors

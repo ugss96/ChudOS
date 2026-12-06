@@ -18,7 +18,7 @@ RDEPEND="
 "
 
 src_unpack() {
-	# AppImages need FUSE to execute. Extract instead so GothAngelsOS works without it.
+	# AppImages need FUSE to execute. Extract instead so DivinityOS works without it.
 	cd "${WORKDIR}" || die
 	"${DISTDIR}/${A}" --appimage-extract >/dev/null || die "AppImage extraction failed"
 	[[ -d "${S}" ]] || die "AppImage did not produce squashfs-root"

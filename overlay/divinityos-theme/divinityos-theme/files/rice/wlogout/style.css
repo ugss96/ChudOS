@@ -1,0 +1,42 @@
+/* DivinityOS wlogout — a full-screen black blur with big, quiet buttons. */
+
+* {
+    background-image: none;
+    font-family: "JetBrainsMono Nerd Font", "Inter", monospace;
+    font-size: 15px;
+    transition: all 180ms ease;
+}
+
+window {
+    background-color: rgba(0, 0, 0, 0.92);
+}
+
+button {
+    color: #D8D8D8;
+    background-color: rgba(0, 0, 0, 0.92);
+    border: 1px solid rgba(232, 232, 232, 0.20);
+    border-radius: 18px;
+    margin: 12px;
+    padding: 24px;
+    min-width: 140px;
+    min-height: 140px;
+    background-repeat: no-repeat;
+    background-position: center 34%;
+    background-size: 25%;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+button:focus, button:active, button:hover {
+    color: #E8E8E8;
+    background-color: rgba(232, 232, 232, 0.10);
+    border-color: rgba(232, 232, 232, 0.35);
+    outline: none;
+    box-shadow: 0 18px 56px rgba(0, 0, 0, 0.65);
+}
+
+#lock      { background-image: image(url("/usr/share/wlogout/icons/lock.png")); }
+#logout    { background-image: image(url("/usr/share/wlogout/icons/logout.png")); }
+#suspend   { background-image: image(url("/usr/share/wlogout/icons/suspend.png")); }
+#hibernate { background-image: image(url("/usr/share/wlogout/icons/hibernate.png")); }
+#shutdown  { background-image: image(url("/usr/share/wlogout/icons/shutdown.png")); }
+#reboot    { background-image: image(url("/usr/share/wlogout/icons/reboot.png")); }

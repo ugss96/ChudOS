@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="project">
+		<email>ugss96@users.noreply.github.com</email>
+		<name>DivinityOS Kernel Team</name>
+	</maintainer>
+	<longdescription lang="en">
+		Patched Linux kernel sources for DivinityOS. Installs the upstream LTS tree
+		with the DivinityOS patch series applied and the DivinityOS config fragment
+		alongside it, for users who want to configure and build by hand.
+	</longdescription>
+	<upstream>
+		<remote-id type="cpe">cpe:/o:linux:linux_kernel</remote-id>
+	</upstream>
+</pkgmetadata>

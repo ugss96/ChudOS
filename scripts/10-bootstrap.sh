@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Stage 10 — unpack the stage3 into ${CHROOT}, install the GothAngelsOS portage
-# configuration, add the gothangelsos overlay, and emerge the base @world.
+# Stage 10 — unpack the stage3 into ${CHROOT}, install the DivinityOS portage
+# configuration, add the divinityos overlay, and emerge the base @world.
 set -Eeuo pipefail
-GOTHANGELOSOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export GOTHANGELOSOS_ROOT
-source "${GOTHANGELOSOS_ROOT}/scripts/lib/common.sh"
+DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export DIVINITYOS_ROOT
+source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
 
 step "bootstrap: preparing ${CHROOT}"
 require_root
@@ -39,7 +39,7 @@ if [[ ! -d "${CHROOT}/var/db/repos/gentoo/metadata" ]]; then
 fi
 
 # ------------------------------------------------- install our config --------
-step "bootstrap: installing GothAngelsOS portage configuration"
+step "bootstrap: installing DivinityOS portage configuration"
 install -d "${CHROOT}/etc/portage/repos.conf" \
            "${CHROOT}/etc/portage/package.use" \
            "${CHROOT}/etc/portage/package.accept_keywords" \
@@ -48,42 +48,42 @@ install -d "${CHROOT}/etc/portage/repos.conf" \
            "${CHROOT}/etc/portage/package.env" \
            "${CHROOT}/etc/portage/env" \
            "${CHROOT}/etc/portage/sets" \
-           "${CHROOT}/usr/local/portage/gothangelsos" \
+           "${CHROOT}/usr/local/portage/divinityos" \
            "${CHROOT}/etc/portage/binrepos.conf" \
            "${CHROOT}/var/db/repos" \
            "${CHROOT}/var/cache/distfiles"
 
 # Overwrite the generic stage3 binhost with the x86-64-v3 one that matches
 # -march=x86-64-v3 / RUSTFLAGS target-cpu=x86-64-v3 above.
-install -m 0644 "${GOTHANGELOSOS_ROOT}/config/binrepos.conf/gentoo.conf" \
+install -m 0644 "${DIVINITYOS_ROOT}/config/binrepos.conf/gentoo.conf" \
 	"${CHROOT}/etc/portage/binrepos.conf/gentoo.conf"
 
-install -m 0644 "${GOTHANGELOSOS_ROOT}/config/make.conf"        "${CHROOT}/etc/portage/make.conf"
-install -m 0644 "${GOTHANGELOSOS_ROOT}/config/world"            "${CHROOT}/var/lib/portage/world"
-for f in "${GOTHANGELOSOS_ROOT}"/config/package.use/*; do
+install -m 0644 "${DIVINITYOS_ROOT}/config/make.conf"        "${CHROOT}/etc/portage/make.conf"
+install -m 0644 "${DIVINITYOS_ROOT}/config/world"            "${CHROOT}/var/lib/portage/world"
+for f in "${DIVINITYOS_ROOT}"/config/package.use/*; do
 	install -m 0644 "$f" "${CHROOT}/etc/portage/package.use/$(basename -- "$f")"
 done
 for d in package.accept_keywords package.license package.mask; do
-	for f in "${GOTHANGELOSOS_ROOT}/config/${d}"/*; do
+	for f in "${DIVINITYOS_ROOT}/config/${d}"/*; do
 		[[ -e "$f" ]] || continue
 		install -m 0644 "$f" "${CHROOT}/etc/portage/${d}/$(basename -- "$f")"
 	done
 done
-for f in "${GOTHANGELOSOS_ROOT}"/config/repos.conf/*.conf; do
+for f in "${DIVINITYOS_ROOT}"/config/repos.conf/*.conf; do
 	install -m 0644 "$f" "${CHROOT}/etc/portage/repos.conf/$(basename -- "$f")"
 done
 
 # The overlay is bind-available at build time, but we want it *inside* the
 # chroot so emerge works with no host bind mounts: copy it.
-rm -rf "${CHROOT}/usr/local/portage/gothangelsos"
-cp -a "${GOTHANGELOSOS_ROOT}/overlay" "${CHROOT}/usr/local/portage/gothangelsos"
-ok "overlay copied to /usr/local/portage/gothangelsos"
+rm -rf "${CHROOT}/usr/local/portage/divinityos"
+cp -a "${DIVINITYOS_ROOT}/overlay" "${CHROOT}/usr/local/portage/divinityos"
+ok "overlay copied to /usr/local/portage/divinityos"
 
 # Third-party overlays (::guru, ::hyproverlay, ::steam-overlay). These are
 # cloned into the build cache by the fetch stage; materialise them where the
 # repos.conf entries expect them. They keep their .git so `emerge --sync`
 # on the target can update them later.
-for entry in "${GOTHANGELOSOS_OVERLAYS[@]}"; do
+for entry in "${DIVINITYOS_OVERLAYS[@]}"; do
 	name="${entry%%|*}"
 	clone_overlay "${name}" "${CACHE_DIR}/repos/${name}"
 	dest="${CHROOT}/var/db/repos/${name}"
@@ -98,14 +98,14 @@ done
 # ------------------------------------------------- profile + env ------------
 step "bootstrap: selecting profile"
 mount_chroot
-chroot_sh "eselect profile set gothangelsos:default/linux/${STAGE3_ARCH}/gothangelsos 2>/dev/null \
+chroot_sh "eselect profile set divinityos:default/linux/${STAGE3_ARCH}/divinityos 2>/dev/null \
 	|| eselect profile list | sed -n '1,200p'"
 
 # ------------------------------------------------- emerge base ---------------
 step "bootstrap: emerging base system (this is the long part)"
 # Exclude packages with known merged-usr internal collision issues in this
 # environment; stage3 already provides working versions. Can be revisited later.
-chroot_sh "emerge --quiet-build=y --jobs=${GOTHANGELOSOS_JOBS} --load-average=$((GOTHANGELOSOS_JOBS * 2)) \
+chroot_sh "emerge --quiet-build=y --jobs=${DIVINITYOS_JOBS} --load-average=$((DIVINITYOS_JOBS * 2)) \
 	--newuse --update --deep --keep-going \
 	--exclude='app-alternatives/awk sys-apps/coreutils sys-apps/shadow sys-apps/systemd-utils' @world" \
 	|| warn "base @world emerge had failures (continuing; check logs if needed)"

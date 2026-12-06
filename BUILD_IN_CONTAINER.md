@@ -1,4 +1,4 @@
-# Building GothAngelsOS in a Gentoo Container
+# Building DivinityOS in a Gentoo Container
 
 Since you're running CachyOS (not Gentoo), we'll use a Gentoo Docker container to build the ISO.
 
@@ -35,7 +35,7 @@ docker run hello-world
 ## Step 2: Prepare the Build Environment
 
 ```bash
-cd /path/to/GothAngelsOS
+cd /path/to/DivinityOS
 
 # Create a build script that will run inside the container
 cat > build-in-container.sh << 'EOF'
@@ -48,8 +48,8 @@ emerge-webrsync || echo "Portage sync may have failed, continuing..."
 echo "==> Installing build dependencies..."
 emerge --quiet sys-fs/squashfs-tools app-cdr/xorriso
 
-echo "==> Starting GothAngelsOS build..."
-cd /gothangelsos
+echo "==> Starting DivinityOS build..."
+cd /divinityos
 ./build.sh all
 
 echo "==> Build complete!"
@@ -71,8 +71,8 @@ This lets you see what's happening and troubleshoot:
 # Start a Gentoo container with your source code mounted
 docker run -it --rm \
   --privileged \
-  -v /path/to/GothAngelsOS:/gothangelsos \
-  -w /gothangelsos \
+  -v /path/to/DivinityOS:/divinityos \
+  -w /divinityos \
   gentoo/stage3:latest \
   /bin/bash
 
@@ -82,7 +82,7 @@ emerge sys-fs/squashfs-tools app-cdr/xorriso
 ./build.sh all
 
 # When done, exit the container
-# The ISO will be in /path/to/GothAngelsOS/build/ on your host
+# The ISO will be in /path/to/DivinityOS/build/ on your host
 ```
 
 **Option B: Automated**
@@ -92,10 +92,10 @@ Run everything automatically (takes 3-6 hours):
 ```bash
 docker run -it --rm \
   --privileged \
-  -v /path/to/GothAngelsOS:/gothangelsos \
-  -w /gothangelsos \
+  -v /path/to/DivinityOS:/divinityos \
+  -w /divinityos \
   gentoo/stage3:latest \
-  /gothangelsos/build-in-container.sh
+  /divinityos/build-in-container.sh
 ```
 
 ---
@@ -103,7 +103,7 @@ docker run -it --rm \
 ## What This Does
 
 1. **Pulls the Gentoo container** (~200 MB download)
-2. **Mounts your GothAngelsOS source** at `/gothangelsos` inside the container
+2. **Mounts your DivinityOS source** at `/divinityos` inside the container
 3. **Syncs Portage** (Gentoo's package tree)
 4. **Installs build tools** (squashfs-tools, xorriso)
 5. **Runs `./build.sh all`** which:
@@ -169,17 +169,17 @@ sudo systemctl start docker
 
 The ISO will be at:
 ```
-/path/to/GothAngelsOS/build/gothangelsos-1.0-Ashen-amd64.iso
+/path/to/DivinityOS/build/divinityos-1.0-Ashen-amd64.iso
 ```
 
 You can then:
 
 ```bash
 # Check it was created
-ls -lh /path/to/GothAngelsOS/build/*.iso
+ls -lh /path/to/DivinityOS/build/*.iso
 
 # Flash to USB (replace /dev/sdX with your USB device!)
-sudo dd if=/path/to/GothAngelsOS/build/gothangelsos-1.0-Ashen-amd64.iso \
+sudo dd if=/path/to/DivinityOS/build/divinityos-1.0-Ashen-amd64.iso \
         of=/dev/sdX \
         bs=4M \
         status=progress \
@@ -187,7 +187,7 @@ sudo dd if=/path/to/GothAngelsOS/build/gothangelsos-1.0-Ashen-amd64.iso \
 
 # Or test in QEMU first
 qemu-system-x86_64 -m 4096 -enable-kvm \
-  -cdrom /path/to/GothAngelsOS/build/gothangelsos-1.0-Ashen-amd64.iso \
+  -cdrom /path/to/DivinityOS/build/divinityos-1.0-Ashen-amd64.iso \
   -boot d
 ```
 

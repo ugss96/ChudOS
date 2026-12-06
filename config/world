@@ -1,4 +1,4 @@
-# GothAngelsOS base world file — the minimum a GothAngelsOS machine needs to be usable
+# DivinityOS base world file — the minimum a DivinityOS machine needs to be usable
 # and to boot itself. The gaming/desktop stack comes from /etc/portage/sets.
 app-admin/sudo
 app-admin/doas

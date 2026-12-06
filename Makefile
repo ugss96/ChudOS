@@ -1,7 +1,7 @@
-# GothAngelsOS — convenience wrappers over build.sh
+# DivinityOS — convenience wrappers over build.sh
 #
 #   make iso        build the full release ISO
-#   make kernel     build only sys-kernel/gothangelsos-kernel
+#   make kernel     build only sys-kernel/divinityos-kernel
 #   make rootfs     build only the system rootfs
 #   make installer  build only the Rust installer
 #   make lint       shellcheck + pkgcheck + cargo clippy
@@ -17,7 +17,7 @@ JOBS  ?= $(shell nproc 2>/dev/null || echo 4)
 all: iso
 
 fetch bootstrap kernel rootfs iso:
-	@GOTHANGELOSOS_JOBS=$(JOBS) ./build.sh $@
+	@DIVINITYOS_JOBS=$(JOBS) ./build.sh $@
 
 installer:
 	@$(MAKE) -C installer release

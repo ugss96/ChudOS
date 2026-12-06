@@ -1,0 +1,85 @@
+#!/bin/sh
+# divinityos-fastfetch — DivinityOS terminal card with the cobweb logo in a framed box.
+#
+# Prefers the user's ~/.config/fastfetch/fastfetch.json, then the system
+# fallback. The shipped config uses a `command-raw` logo: divinityos-chafa-logo
+# renders the cobweb PNG as fixed-width chafa SYMBOL ART. This fastfetch has
+# no native image/kitty/sixel support, so when chafa is absent we skip that
+# config and fall back to the plain-text cobweb in divinityos.txt instead.
+#
+# The card is wrapped in a thin 1-cell border, sized from the widest visible
+# line so ANSI colours and the braille logo cannot push it out of alignment.
+# Every line starts with an explicit reset: fastfetch omits the leading reset
+# on its first and last modules (Display/Date), which otherwise inherited the
+# wrapper's fill colour and rendered opaque while the rest stayed transparent.
+set -u
+export LANG="${LANG:-C.UTF-8}"
+export LC_ALL="${LANG:-C.UTF-8}"
+
+command -v fastfetch >/dev/null 2>&1 || exit 0
+
+CFG_SYS=/usr/share/divinityos/rice/fastfetch/fastfetch.json
+CFG_USER="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/fastfetch.json"
+CFG="$CFG_SYS"
+[ -f "$CFG_USER" ] && CFG="$CFG_USER"
+
+# The text logo lives next to the config when the user copied it; otherwise
+# use the system one.
+TXT="$(dirname "$CFG")/divinityos.txt"
+[ -f "$TXT" ] || TXT=/usr/share/divinityos/rice/fastfetch/divinityos.txt
+LOG=/tmp/divinityos-fastfetch.log
+
+ESC=$(printf '\033')
+strip_ansi() { sed "s/${ESC}\[[0-9;]*m//g"; }
+# Emit one complete U+2500 per cell. `tr ' ' '─'` only replaces a single byte
+# of the UTF-8 sequence and produced broken/partial box characters.
+fill() {
+	awk -v n="$1" -v c="$2" 'BEGIN { s=""; for (i = 0; i < n; i++) s = s c; printf "%s", s }'
+}
+
+# Print one fastfetch run inside a box. ANSI colours stay intact; only the
+# visible width is used to size the frame and pad shorter lines.
+card() {
+	out=$1
+	width=$(printf '%s\n' "$out" | strip_ansi | wc -L | tr -d ' ')
+	case "$width" in ''|0) width=1 ;; esac
+	bar=$(fill $((width + 2)) '─')
+	printf '\033[38;2;140;140;140m╭%s╮\033[0m\n' "$bar"
+	printf '%s\n' "$out" | while IFS= read -r line; do
+		vis=$(printf '%s' "$line" | strip_ansi | wc -L | tr -d ' ')
+		case "$vis" in ''|*[!0-9]*) vis=0 ;; esac
+		pad=$((width - vis))
+		[ "$pad" -lt 0 ] && pad=0
+		printf '\033[38;2;140;140;140m│\033[0m \033[0m%s%*s\033[0m \033[38;2;140;140;140m│\033[0m\n' \
+			"$line" "$pad" ''
+	done
+	printf '\033[38;2;140;140;140m╰%s╯\033[0m\n' "$bar"
+}
+
+# First choice: the config as written. It uses command-raw/divinityos-chafa-logo,
+# so only try it when the chafa renderer is actually available.
+CHAFA_READY=0
+if command -v chafa >/dev/null 2>&1 && command -v divinityos-chafa-logo >/dev/null 2>&1; then
+	CHAFA_READY=1
+fi
+if [ "$CHAFA_READY" -eq 1 ]; then
+	if out=$(fastfetch --config "$CFG" "$@" 2>>"$LOG"); then
+		card "$out"
+		exit 0
+	fi
+	echo "divinityos-fastfetch: command-raw logo failed, using text cobweb" >>"$LOG"
+else
+	echo "divinityos-fastfetch: chafa unavailable, using text cobweb" >>"$LOG"
+fi
+# Fallback: force the plain-text cobweb from divinityos.txt, which renders in
+# every terminal (including the bare Linux console).
+if [ -f "$TXT" ] && out=$(fastfetch --config "$CFG" --logo-type file --logo-source "$TXT" "$@" 2>>"$LOG"); then
+	card "$out"
+	exit 0
+fi
+# Last resort: no logo at all, but still show the system card.
+if out=$(fastfetch --config "$CFG" --logo none "$@" 2>>"$LOG"); then
+	card "$out"
+	exit 0
+fi
+exit 1

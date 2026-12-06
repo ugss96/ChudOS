@@ -1,12 +1,12 @@
 //! The Ashen palette, in one place.
 //!
-//! These are the same values as `hypr/gothangelsos-colors.lua` and
+//! These are the same values as `hypr/divinityos-colors.lua` and
 //! `waybar/style.css`. If you change one, change all three.
 
 use ratatui::style::{Color, Modifier, Style};
 
 /// Deep black background. Terminals that support it will also blur behind the
-/// window, because GothAngelsOS runs the installer inside foot/kitty. Icons and the
+/// window, because DivinityOS runs the installer inside foot/kitty. Icons and the
 /// cursor are white on top of that deep black.
 pub const BASE: Color = Color::Rgb(5, 5, 8);   // deep black
 
@@ -84,7 +84,7 @@ pub fn good() -> Style {
     Style::default().bg(BASE).fg(GOOD)
 }
 
-/// The wordmark, as it appears on the welcome page: GothAngelsOS.
+/// The wordmark, as it appears on the welcome page: DivinityOS.
 pub const LOGO: [&str; 6] = [
     " __        __   _     ___  ____  ",
     " \\ \\      / /__| |__ / _ \\/ ___| ",
@@ -97,7 +97,7 @@ pub const LOGO: [&str; 6] = [
 // ── egui equivalents (used by the windowed installer) ─────────────────────
 //
 // Same values, different colour type. Keep these in lockstep with the ratatui
-// constants above and with `hypr/gothangelsos-colors.lua` / `waybar/style.css`.
+// constants above and with `hypr/divinityos-colors.lua` / `waybar/style.css`.
 
 use egui::Color32;
 

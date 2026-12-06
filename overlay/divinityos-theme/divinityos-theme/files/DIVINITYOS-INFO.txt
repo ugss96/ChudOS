@@ -1,0 +1,788 @@
+DivinityOS 1.1 "Ashen" — system information
+========================================
+
+Everything important about this installed system, in one file.
+Installed copy: /usr/share/divinityos/DIVINITYOS-INFO.txt
+Repo copy:      overlay/divinityos-theme/divinityos-theme/files/DIVINITYOS-INFO.txt
+
+RELEASE / IDENTITY
+------------------
+- Version      : DivinityOS 1.1 "Ashen"
+- Base         : Gentoo Linux, OpenRC + elogind (no systemd)
+- Kernel       : sys-kernel/divinityos-kernel 6.12.119 LTS, localversion "-divinityos"
+- Architecture : amd64, 64-bit only (ABI_X86="64", no multilib)
+- Desktops     : Hyprland with the monochrome rice (default); regular Plasma
+                 6.8.3 (Wayland) is an opt-in profile, never installed into a
+                 Full/Minimal image
+- Installer    : divinityos-installer (Rust TUI + optional egui GUI)
+- Filesystems  : btrfs (default, subvolumes + zstd), ext4, xfs; optional LUKS2
+- Bootloader   : GRUB2 (BIOS and UEFI)
+- ISO          : divinityos-1.1-Ashen-amd64.iso (split parts + SHA256SUMS.txt)
+- Source       : https://github.com/ugss96/DivinityOS
+- Release file : /etc/os-release and /etc/divinityos-release both report 1.1
+
+QUICK START
+-----------
+1. Boot the ISO (Ventoy, Rufus, balenaEtcher or dd). The live menu appears on
+   tty1: 1) install, 2) root shell, 3) inspect hardware.
+2. Installer: choose disk, filesystem, swap, profile, dotfiles profile,
+   account, timezone/locale/keymap (timezone and keymap are auto-detected;
+   press `r` on the Region page to re-detect), then confirm the summary.
+3. Reboot, remove the medium, log in at SDDM (or the console for Minimal).
+4. First login applies the rice; waybar, wallpaper, notifications, portals and
+   the polkit agent start automatically.
+5. Update with `sudo divinityos-update`.
+
+WHAT CHANGED IN 1.1
+---------------------
+This is a fresh ISO release that supersedes the 1.03 medium. It ships the
+6.12.119 LTS kernel and the corrected boot chain from the source-only
+v1.03.1-v1.03.3 updates (prepared build tree, rebuilt NVIDIA modules, verified
+initramfs, newest kernel as GRUB default), together with theme r52.
+
+- Discord: the glass surface now hugs the real emoji/GIF/sticker menu instead
+  of the oversized popout wrapper; messages that @you get a lighter red row;
+  ordinary @user/#channel/role/file mentions keep their blue chip; buttons stay
+  white and composer text dimmed.
+- Spotify: the transparent window, faint outlines and neutral veil are kept,
+  while the song title/artist are solid white in the bottom-left widget and in
+  the caption under the artwork on the right. Native grey is gone.
+- Waybar: the centred MPRIS pill shows only icon, title and artist. Workspace
+  click/scroll behaviour, Super+Escape lock, the SDDM dropdown and 170 Hz
+  persistence are unchanged.
+- Clock: `chronyd` is installed and enabled by default on the live medium and
+  on installed systems. The Region page auto-detects the timezone (local zone
+  first, then IP geolocation) and suggests a console keymap; both are editable.
+- Existing installs receive the same rice/tree with `sudo divinityos-update`.
+
+WHAT CHANGED IN 1.03
+--------------------
+This is a clean maintenance rebuild of the Ashen image, built from a fresh
+stage3 chroot rather than from a maintainer's installed system. It ships the
+current source tree: `divinityos-theme-1.0-r53`, the redesigned music card, the
+spotlight performance panel, full transparency support, no cava widget, and
+the updater fix for the stale Vesktop entry. Existing 1.02 machines receive
+the same tree with `sudo divinityos-update`. Log out and back in (or reboot) after
+a theme update so the session picks up the new files.
+
+- The far-right ⏻ power button is now present in the "mono" dotfiles profile as
+  well as the rice profile. `divinityos-rice` migrates only the exact distro-generated
+  legacy Waybar config, backs it up once as `.divinityos-orig`, and never
+  touches a file you edited yourself.
+- The lock screen no longer shows raw `<span foreground=` text. Hyprlang needs
+  `##` for a literal colour, so the placeholder is `foreground="##7A7A7A"`.
+- Obsolete `grace` and `no_fade_in` keys were removed from hyprlock.conf; they
+  are CLI flags now: `hyprlock --grace 0 --no-fade-in`.
+- Idle blanking uses Hyprland 0.57's real Lua DPMS dispatch:
+  `hl.dispatch(hl.dsp.dpms({ action = "off" }))`. The dim listener is scoped to
+  `/sys/class/backlight` with `brightnessctl -c backlight`, so keyboard LEDs
+  are no longer changed by mistake.
+- Waybar IPC is disabled in both rice and mono configs; the "socket path is
+  empty" warning is gone.
+- `divinityos-music` is a compact 340x340 layer-shell card under the bar. The current
+  Spotify cover is cover-cropped and only lightly frosted (blur 2.5, full
+  brightness, 0.06 dark overlay), then used as the whole card background. It
+  slides down from above the panel.
+- A spinning vinyl record sits in the middle of the card, drawn in GTK/Cairo
+  with grooves, a fixed reflection and the current Spotify cover as its centre
+  label; it spins only while Spotify plays. Text, buttons, the progress bar and
+  the volume bar are pure black or white depending on `art_is_light()`: white
+  on dark art, black on light art, with no glow, outline or button box. The
+  title/artist are bold and slightly larger at the top left, the mute button
+  is gone, and flat playback buttons sit directly under the elapsed/total
+  progress bar. The slim flat volume bar stays on the right edge: dragging up
+  raises the volume and dragging down lowers it, applied live while dragging.
+  Dragging the seek previews it and seeks once on
+  release. The centred Waybar pill shows only icon, title and artist.
+  MPRIS/volume stay Spotify-only. No audio visualizer is installed.
+- Clicking outside `divinityos-music` or `divinityos-stats` dismisses it. The transparent
+  catcher is on the TOP layer and the card is above it on OVERLAY.
+- Both dropdowns try `GtkLayerShell-0.1.typelib` before `1.0`, which is the
+  typelib DivinityOS actually ships, and clear stale Hyprland error overlays.
+- `divinityos-update` keeps the binary-first `--getbinpkg` default and adds
+  `--fast` / `--fast-binpkg`, `--strict-use` / `--respect-use`, `--buildpkg`
+  and `--no-compile`. It still refuses to force a binary with wrong USE flags:
+  `-G`, `-K` and `--binpkg-respect-use=n` are deliberately not used.
+- Installer, Manifest, kernel-fragment, build-script and watcher audit defects
+  were corrected, and the shipped guide and release notes now describe 1.1.
+
+RECENT THEME REVISIONS (r41-r53)
+--------------------------------
+- r41/r42: spectrum bars became solid opaque white and the cover was lightly frosted
+  instead of heavily dimmed, so the artwork stayed recognisable.
+- r43/r44: labels, buttons and slider fill follow a readable colour derived from
+  the current cover (black on a fairly white cover); track changes are faster
+  because the card polls once per 250 ms with one playerctl call and prepares art
+  in a background thread.
+- r45: Vesktop was retired and Discord got a GPU-safe launcher; the earlier
+  elapsed-time sync work is superseded by r47.
+- r46: floating windows animate when toggled.
+- r47: the stuck track-length/position was removed from the Waybar MPRIS pill;
+  the card keeps its elapsed/total bar. The old spectrum bars became a spinning vinyl
+  with the cover as the centre label, title/artist got bolder and larger, the
+  mute button was removed, flat playback buttons moved below the progress bar,
+  and the volume control became a small flat vertical bar on the right edge.
+  Text, buttons and both bars are pure black or white with no glow based on
+  `art_is_light()`. Spotify remains the only MPRIS player and the only audio
+  stream the card reads or changes.
+- r48: dragging the seek bar previews it; dropping seeks once to that point and
+  playback continues from there instead of the bar sliding or snapping back.
+  Volume drags are previewed and eased in small steps, still Spotify-only. A
+  long song title wraps onto a second line instead of being cut off.
+- r49: the volume control stays a slim flat vertical bar on the right edge,
+  but now changes Spotify's level continuously while dragging (up louder,
+  down quieter) rather than only on release.
+- r50: `divinityos-update` also removes retired Vesktop entries from custom Portage
+  sets. Older images left one in `/etc/portage/sets/desktop`, so `@world`
+  reinstalled it every run and the update badge never cleared even though the
+  update itself succeeded.
+- r51: removed the Waybar spectrum module and its helper, and dropped cava from
+  the theme/desktop dependencies and Portage set. The music pill is centred on
+  its own again; no audio visualizer is installed or planned.
+- r52: scoped glass fixes for both Discord clients and Spotify. Picker/emoji/
+  GIF/sticker submenu surfaces now fit the menu instead of the popout wrapper;
+  @mention rows show a red highlight; normal mention chips stay blue; and the
+  compact player's song title/artist are solid white in the bottom-left widget
+  and under the right-side artwork.
+- r53: post-release maintenance for installed systems. `divinityos-rice` restores
+  Firefox as the default browser for `http`, `https`, `text/html` and XHTML via
+  `xdg-mime`/`xdg-settings`, while leaving custom handlers such as Discord and
+  Mornye alone. `divinityos-update` re-applies those XDG defaults on every run.
+  v1.1 ISOs still ship r52; r53 reaches them through the normal updater.
+
+WHAT CHANGED IN 1.01
+--------------------
+The 1.01 maintenance rebuild carries these fixes into a fresh install:
+- The refined Ashen greyscale is applied everywhere: #000000 base, #D8D8D8
+  text, #E8E8E8 accents, #7A7A7A dim, near-opaque rgba(0,0,0,0.92) panels.
+  The old ice-blue and light-grey tokens are gone from the rice.
+- The right cluster is waypaper (▧), clock, tray and performance (▾) in the
+  original 1.01 image; the cpu, memory, pulseaudio and power pills were removed
+  and no aliases were added. 1.03 restores the far-right ⏻ power pill.
+  `divinityos-menu` replaces the raw wofi launchers for Super+D and Super+R, and
+  Super+M toggles the music dropdown.
+- `divinityos-music` (Spotify artwork, controls and flat black/white text),
+  `divinityos-stats`
+  (CPU, GPU, VRAM, RAM, disk and temp) and the waypaper pill are the desktop
+  panels.
+  Clicking the mpris pill toggles the dropdown; it no longer pauses playback.
+- `divinityos-refresh` restores exact saved monitor modes at login and watches live
+  changes. Only modes advertised in `availableModes` can be persisted.
+- Audio autostart order is PipeWire, WirePlumber, then pipewire-pulse.
+- mako is square (radius 0) and anchored bottom-right; the fastfetch card uses
+  chafa symbol art from `divinityos-chafa-logo`.
+- Flatpak and Flathub, the Breeze_Light cursor and Qt6 theming are really
+  installed, not just referenced in config.
+- SDDM still shows exactly one session: the profile chosen in the installer.
+
+WHAT CHANGED IN THE ORIGINAL 1.021 (HISTORICAL — SUPERSEDED BY 1.01)
+-------------------------------------------------------------------
+This was an old fix release for the issues reported against 1.02:
+- Hyprland loaded the stock ~/.config/hypr/hyprland.lua instead of the DivinityOS
+  hyprland.conf. 1.021 tried to move the lua aside and pin hyprland.conf.
+  That approach was wrong (Hyprland 0.57 ignores hyprland.conf); 1.022
+  rewrites the rice in Lua instead. See below.
+- polkitd could not be D-Bus activated: an ownership pass had stripped setuid
+  from /usr/libexec/dbus-daemon-launch-helper. It is now 4754 root:messagebus
+  in the rootfs, live image and installer, and ownership normalisation no
+  longer chowns root-owned files.
+- fastfetch failed with "Image logo types are not supported" (built without
+  native image/chafa support). At the time the shipped config used the text
+  cobweb logo (`logo.type = file`, divinityos.txt), which renders everywhere. 1.01
+  replaces that with chafa symbol art; see the FASTFETCH section below.
+- fastfetch now appears in every interactive shell: bash, zsh and fish hooks
+  are installed, foot uses divinityos-shell like kitty, and DIVINITYOS_FASTFETCH_SHOWN
+  prevents duplicate cards.
+- The TUI installer progress bar lost its "%" sign, mixed a thin track with a
+  thick fill, drifted out of its panel and ran past the border. It is now a
+  custom two-line widget: percentage/phase on one line, a full-width track of
+  filled/empty cells below, sized from the panel's real inner width.
+- /home/*/.local/state/divinityos/rice.manifest was root-owned and unreadable.
+  divinityos-rice and divinityos-dotfiles now return state/config files to the home
+  directory owner; `divinityos-rice --doctor` no longer uses an unset ${home}.
+- Duplicate/stale SDDM entries: divinityos.desktop is no longer installed into
+  /usr/share/xsessions (Hyprland is Wayland-only). divinityos.desktop was reused for
+  the DivinityOS Wayland session; a later 1.022 note claimed the installer linked
+  every installed desktop. That claim is obsolete: the final rule is one
+  session only (see SESSIONS / LOGIN).
+- The monochrome rice is the only DivinityOS look. Every install applies it; there
+  is no appearance page in the installer and no alternate shell to choose.
+  Advanced dotfiles profiles remain expert CLI options.
+- /etc/divinityos-release was hard-coded to "1.01 (Ashen)" and written twice. It
+  now derives the version from the installed /etc/os-release. The current
+  release is 1.01 "Ashen".
+- Same-version rebuilds could keep a stale installer/theme. The rootfs stage
+  now unmerges and rebuilds app-admin/divinityos-installer and divinityos-theme.
+- `divinityos-rice --doctor` no longer fails the Inter/JetBrains Mono checks when
+  fc-list is unavailable, and no longer fails "greetd configured" on healthy
+  SDDM systems.
+
+WHAT WAS FIXED IN 1.022 (HISTORICAL — SUPERSEDED BY 1.01)
+---------------------------------------------------------
+This section is retained for history. 1.022 was a fix release for the issues
+found in the 1.021 audit; its SDDM "all installed desktops" note below was
+later reversed and is not the behaviour of 1.01:
+- **The rice never actually loaded.** Hyprland 0.57 reads Lua configuration
+  and ignores hyprland.conf completely, so 1.021's "move the lua aside" fix
+  made the compositor fall back to its built-in defaults: no keybinds, no
+  autostart, no blur. The whole rice is now `hyprland.lua` plus a small
+  `divinityos-colors.lua` palette module; hyprland.conf is gone. Verified with
+  `Hyprland --verify-config`.
+- divinityos-rice replaces only the untouched upstream lua example (the one with
+  the `This is an example Hyprland Lua config file.` header). A config you
+  edited is still left alone. It also removes its own old hyprland.conf.
+- divinityos-session launches `Hyprland -c ~/.config/hypr/hyprland.lua`, which loads
+  the DivinityOS mono rice, keybinds and autostart from that file. --safe still uses
+  `-c /dev/null` for debugging.
+- `divinityos-rice --doctor` checks that `~/.config/hypr/hyprland.lua` exists and
+  is the DivinityOS config, and that `divinityos-colors.lua` is present.
+- **hyprlock had no logo.** `/usr/share/divinityos/logo.svg` was installed from
+  the wallpaper SVG, a 3840x2160 black rectangle, so the lock screen drew an
+  invisible black square. It now installs the real 512x512 logo.
+- **hyprsunset was never started** and used `gamma = 90`/`100` where the
+  option is a multiplier (1.0 = 100%). It starts with the session. In 1.01 the
+  single neutral profile uses `time = 00:00`, `identity = true`,
+  `temperature = 6500` and `gamma = 1.0`; there is no evening warm-up.
+- hypridle had a 60-second listener that ran a `hyprctl`/`jq` pipeline and
+  could not inhibit anything. Removed: hypridle honours the D-Bus idle
+  inhibitor that games and video players already take.
+- `divinityos-portals` used `pgrep -f xdg-desktop-portal`, which also matches the
+  `-gtk` and `-hyprland` backends and made the script think the portal it was
+  about to start was already running. It now compares argv[0] exactly.
+- `divinityos-rice --doctor` reported "font: JetBrains Mono NF" as failed even
+  though the font was installed. The check used `grep -q` under
+  `set -o pipefail`: grep exited at the first match, fc-list died from
+  SIGPIPE and the pipeline returned 141. The font checks now read the whole
+  fc-list stream and use `find ... -print -quit` as the fallback.
+- Session services (waybar, hypridle, hyprpaper, portals, polkit agent) could
+  be missing when the user's ~/.config/hypr/ config predated the autostart
+  lines. divinityos-session now starts divinityos-autostart itself once the compositor
+  answers; divinityos-autostart uses a directory lock in $XDG_RUNTIME_DIR and
+  starts only what is not already running, so the copy in the Lua config is a
+  no-op. /tmp/divinityos-autostart.log and /tmp/divinityos-portals.log always record
+  the attempt.
+- `divinityos-rice --wallpaper` called a `hyprctl keyword wallpaper` that does not
+  exist. It now writes hyprpaper.conf, preloads the image over hyprpaper IPC
+  and falls back to swaybg. The wallpaper menu uses fzf when present and
+  wofi otherwise.
+- SDDM: 10-divinityos.conf no longer sets DisplayServer (Gentoo's 01gentoo.conf
+  selects the greeter backend) and the installer no longer duplicates
+  DefaultSession. The session chosen at install time is still seeded in
+  /var/lib/sddm/state.conf.
+
+WHAT CHANGED IN 1.0
+-------------------
+First stable release, rebuilt from the 1.022 tree with the final audit fixes:
+- Only the desktop chosen in the installer is linked into SDDM, so the login
+  screen shows one session instead of a list of every installed desktop.
+- regular Plasma was in the default @desktop set and leaked into every image.
+  It now lives in the opt-in @plasma set; non-Plasma installs unmerge it and
+  remove its session entry. The Plasma profile still installs and themes it.
+- Keybinds: Super+Q opens kitty, Super+C closes the window, Super+Shift+S is
+  the screenshot snip, and exit moved to Super+Shift+Escape so Q no longer
+  means two different things.
+- zram now comes up at boot: the kernel fragment enables the zstd backend
+  (the old CONFIG_ZRAM_DEF_COMP_ZSTD symbol was ignored), the boot glue falls
+  back to lzo-rle and logs failures, and the doctor checks swap is active.
+- ananicy-cpp is enabled under its real OpenRC name, ananicy-cpp.initd, and
+  started at install time.
+- The mono bar no longer prints the LAN IPv4 address or a battery percentage;
+  its power pill was removed in the original 1.01 image along with cpu, memory
+  and pulseaudio. 1.03 restores ⏻; the right cluster is waypaper, clock,
+  tray, performance and power.
+- kitty transparency is restored: kitty owns the alpha value (0.82) and the
+  compositor no longer multiplies a second opacity over it; the framed
+  fastfetch card is back. 1.01 uses `auto` for bold/italic fonts and a refined
+  greyscale ANSI ramp.
+- divinityos-update now updates sys-kernel/divinityos-kernel explicitly (it is not in
+  @world) and regenerates /boot/grub/grub.cfg when a new kernel lands.
+- The installer log path in this document now matches the real file,
+  /var/log/divinityos-install.log, and stale rice-manifest entries are pruned.
+
+EXPECTED BEHAVIOUR
+------------------
+Boot / live medium
+- The banner reads "DivinityOS 1.1 (Ashen) — live medium".
+- Nothing is written to disk until the summary is confirmed.
+- The installer progress panel stays inside its border, keeps the "%" sign,
+  and shows one consistent bar: red 0-25%, light red/orange 26-50%, yellow
+  51-75%, light green 76-100%. ANSI colours survive the Linux console.
+
+SDDM / sessions
+- The greeter lists exactly one session: the profile chosen in the installer.
+  Full -> "DivinityOS", Plasma -> regular Plasma 6.8.3 (Wayland, opt-in profile).
+  No extra session is offered. The chosen session is also written to
+  /var/lib/sddm/state.conf as the default.
+- Minimal installs no display manager and boots to a TTY login.
+- regular Plasma 6.8.3 is opt-in and Wayland-only; there is no Plasma X11 entry,
+  and a non-Plasma install has no Plasma desktop packages.
+- The installer removes any leftover alternate shell from the live image, so
+  the installed system has only the chosen profile's session.
+
+Hyprland (all rice profiles)
+- waybar appears, wallpaper is set, mako shows notifications, hypridle runs,
+  hyprpaper keeps the wallpaper, and portals + a polkit agent are active.
+- Super+Q opens kitty with the framed DivinityOS fastfetch card; Super+I opens
+  divinityos-settings. The card appears exactly once per login in kitty, foot,
+  TTY, ssh and any interactive bash/zsh/fish shell. kitty is translucent.
+- Super+Shift+S snips a screen region to ~/Pictures/Screenshots and the
+  clipboard.
+- fastfetch never prints "Image logo types are not supported"; failures go to
+  /tmp/divinityos-fastfetch.log, not into the shell.
+- Admin actions (mounting, package install, settings changes) raise a polkit
+  password prompt instead of "not authorized".
+- `divinityos-rice --doctor` reports every check OK as the logged-in user, and
+  ~/.local/state/divinityos/rice.manifest is owned by that user.
+
+INSTALLER
+---------
+Command: divinityos-installer
+  --gui                  windowed egui installer
+  --check                show detected disks, firmware and rootfs, then exit
+  -d, --dry-run          run the wizard, write nothing
+  -c, --config FILE -y   unattended install from a TOML file
+      --unattended       with --config: no TTY, print the log
+Log:   /var/log/divinityos-install.log
+Config: /etc/divinityos/install.toml (template on the live medium)
+
+Profiles:
+  Full      Hyprland + DivinityOS mono rice + gaming stack, SDDM
+  Plasma    regular Plasma 6.8.3 (Wayland, opt-in @plasma set) + gaming stack, SDDM
+  Minimal   base system only, TTY login, no display manager
+
+Appearance: one look only — the monochrome rice (floating rounded top-bar
+capsules on a near-opaque bar, greyscale kitty, square mako). No appearance page
+in the installer. `divinityos-dotfiles --apply` remains an expert CLI option.
+
+Installer options and defaults:
+  gaming stack on, Steam note on, Firefox on, fish on, zsh on, Flatpak on,
+  Bluetooth on, GRUB on.
+  Discord, OpenCode, Spotify, Waypaper, SSH server,
+  firewall and NVIDIA are opt-in.
+  Filesystem btrfs (or ext4/xfs), swap zram (or partition/none),
+  ESP 512 MiB, LUKS2 optional, UEFI or BIOS.
+
+The installer copies the live rootfs, then:
+- applies the monochrome rice and dotfiles for the account,
+- enables services and the chosen session,
+- strips any alternate shell from the live image,
+- restores the D-Bus launch helper permissions,
+- writes /etc/divinityos-release from /etc/os-release,
+- removes the live-medium autologin/menu glue.
+
+SESSIONS / LOGIN
+----------------
+SDDM is the greeter. Its session list comes from
+/usr/share/divinityos/sessions/{wayland,x11}. The installer clears that directory
+and symlinks ONLY the .desktop file for the profile chosen in the installer, so
+the greeter shows one session rather than every desktop installed on the image.
+That session is also recorded as the default in /var/lib/sddm/state.conf.
+Upstream session files under /usr/share/wayland-sessions remain intact. The
+older 1.022 "link every installed desktop" behaviour is not used in 1.01.
+
+  divinityos-session              Hyprland + DivinityOS mono rice (default)
+  divinityos-session --gamescope  SteamOS-style gamescope session
+  divinityos-session --safe       Hyprland with the rice disabled (debugging)
+
+Session environment: Wayland, XDG_CURRENT_DESKTOP=Hyprland, Breeze_Light
+cursor, dark GTK/Qt defaults. GPU hints are set only when the hardware is
+unambiguous (NVIDIA or AMD); Intel uses Mesa's auto-detection.
+
+POWER / SESSION ACTIONS
+----------------------
+DivinityOS runs OpenRC + elogind and does not install systemd, so there is no
+`systemctl`. Every power action goes through logind:
+
+  wlogout buttons    loginctl reboot | poweroff | suspend | hibernate
+  Hyprland idle      loginctl suspend (rice/hypr/hypridle.conf)
+  Waybar ⏻           click opens wlogout
+  Screen lock        hyprlock
+
+`reboot` and `poweroff` are plain (non-setuid) sysvinit symlinks and will fail
+from a user session; use the menu or `loginctl ...` instead. Services are still
+managed with `rc-service`/`rc-update` (see SERVICES below).
+
+HYPRLAND
+--------
+Config: ~/.config/hypr/hyprland.lua (source of truth:
+/usr/share/divinityos/rice/hypr/). Hyprland 0.57 reads Lua configuration and
+ignores hyprland.conf. divinityos-rice never overwrites a file you edited unless
+you pass --force; edits are tracked by hash in the rice manifest. Put local
+changes in ~/.config/hypr/local.lua — hyprland.lua loads it if it exists.
+
+Autostart (`hl.on("hyprland.start")`): dbus activation environment,
+`divinityos-rice --ensure`, `divinityos-autostart hyprland` (portals + polkit + bar/shell
++ wallpaper + hypridle + hyprsunset), nm-applet, blueman-applet, cliphist
+watchers, Breeze_Light cursor, dark GTK defaults.
+
+Keybinds (SUPER = mod):
+  Super+Q             kitty terminal (framed fastfetch card)
+  Super+Shift+Return  foot terminal
+  Super+D             divinityos-menu (curated application launcher)
+  Super+R             divinityos-menu (curated application launcher)
+  Super+M             toggle the divinityos-music dropdown
+  Super+E             Dolphin file manager
+  Super+B             Firefox (firefox-bin)
+  Super+I             DivinityOS Settings
+  Super+Shift+I       display settings (wdisplays)
+  Super+C             close window
+  Super+Shift+Escape  exit Hyprland
+  Super+V             clipboard history (cliphist + wofi)
+  Super+N             dismiss all notifications
+  Super+Escape        lock screen (hyprlock)
+  Super+P             show/hide waybar
+  Super+F             toggle floating
+  Super+Shift+F       fullscreen (maximised)
+  Super+Space         fullscreen (fullscreen state)
+  Super+Ctrl+J        toggle split
+  Super+S             special workspace
+  Super+CTRL+S        move window to special workspace
+  Super+Arrows/HJKL   move focus
+  Super+Shift+Arrows  move window
+  Super+Ctrl+Arrows   resize window
+  Super+1..0          switch workspace 1-10
+  Super+Shift+1..0    move window to workspace 1-10
+  Super+mouse wheel   cycle workspaces 1-5 (wraps 5->1 and 1->5)
+  Super+Tab           previous workspace
+  Super+Shift+S       screenshot/snip: region to file + clipboard
+  Print               region screenshot to clipboard
+  Shift+Print         window screenshot to clipboard
+  Super+Print         output screenshot to clipboard
+  Super+Shift+Print   region screenshot saved to ~/Pictures/Screenshots
+
+Window rules: terminals and file managers are translucent; games (Steam,
+gamescope, wine) are opaque with no blur/shadow/rounding; utilities float;
+picture-in-picture floats and pins; waybar/wofi/notifications are blurred.
+
+SETTINGS
+--------
+`divinityos-settings` is session-aware:
+- Plasma: launches KDE System Settings (regular Plasma 6.8.3, Wayland opt-in).
+- Hyprland: divinityos-menu (curated wofi launcher) for Display (wdisplays), Input
+  devices (hyprctl devices), KDE System Settings, Audio (pavucontrol), Network
+  (nm-connection-editor), Wallpaper (waypaper), Bluetooth (blueman-manager),
+  Power/session (wlogout).
+- `divinityos-settings --display` and `--input` go straight to the relevant tool.
+
+RICE / THEMING
+--------------
+Source of truth: /usr/share/divinityos/rice (hypr, waybar, wofi, kitty, foot,
+fish, fastfetch, mako, wlogout, gtk-3.0/4.0, qt5ct/qt6ct, kvantum, plasma,
+konsole, color-schemes, wallpapers).
+Dotfiles profiles: /usr/share/divinityos/dotfiles/{jakoolit,minimal,mono}. These are
+expert CLI options for advanced users; the installer has no appearance page.
+Per-user copies: ~/.config/<app>, ~/.local/share/color-schemes/DeepBlack.colors,
+Plasma configs (kdeglobals, kwinrc, kwinrulesrc), ~/.local/share/konsole.
+
+Palette (refined Ashen greyscale): #000000 base, rgba(0,0,0,0.92) panels,
+#D8D8D8 text, #E8E8E8 accents/cursor/url, #7A7A7A dim, #4A4A4A faint,
+rgba(232,232,232,0.20) borders and rgba(232,232,232,0.35) on hover. The grey
+ramp is #a6a6a6, #c2c2c2, #d8d8d8, #e8e8e8; where a plain RGB triplet is needed
+(fastfetch, Konsole, Plasma colour scheme) use 216,216,216 for text and
+122,122,122 for dim. Greyscale ANSI 0-15 runs through kitty, foot and Konsole.
+kitty uses JetBrainsMono Nerd Font with `auto` bold/italic faces and
+background_opacity 0.82; Hyprland leaves kitty's alpha alone.
+Plasma: Deep Black scheme, Breeze_Light cursor, matching wallpaper and
+Konsole profile, KWin blur/opacity rule for kitty. Hyprland: smoothed
+animations, blurred near-opaque surfaces, same palette.
+
+Commands:
+  divinityos-rice --user              apply to $HOME
+  divinityos-rice --system            apply to /etc/skel, /root and every /home/*
+  divinityos-rice --ensure            install only missing files (login)
+  divinityos-rice --check             dry run, report changes
+  divinityos-rice --doctor            verify the environment
+  divinityos-rice --toggle-panel      show/hide waybar
+  divinityos-rice --list              list managed trees
+  divinityos-rice --wallpaper FILE    set the Hyprland wallpaper
+  divinityos-rice --force             overwrite edited files (keeps .divinityos-orig)
+  divinityos-dotfiles --list
+  divinityos-dotfiles --apply mono|ashen|jakoolit|minimal [--system] [--force]
+  divinityos-plasma-setup             apply the Plasma side of the theme
+
+TERMINAL / SHELLS / FASTFETCH
+-----------------------------
+kitty and foot run /usr/bin/divinityos-shell, which prints the DivinityOS fastfetch card
+once (DIVINITYOS_FASTFETCH_SHOWN) and then execs $SHELL. bash, zsh and fish print
+the same card on interactive login. Manual: `divinityos-fastfetch`.
+Config: /usr/share/divinityos/rice/fastfetch/fastfetch.json (plus the shipped PNG
+and the divinityos.txt fallback). Ten modules: display, uptime, cpu, gpu, terminal,
+memory, disk, packages, shell, datetime.
+
+Logo: this fastfetch build has NO native image, kitty graphics, sixel or
+ImageMagick logo support — those logo types fail with "Image logo types are not
+supported". The shipped PNG is therefore rendered as coloured chafa **symbol
+art** (not a terminal image) via `logo.type = "command-raw"` and
+`logo.source = "divinityos-chafa-logo"`, which emits a fixed-width 16x16 grid.
+`divinityos.txt` is a fallback only, used automatically when chafa is absent or the
+command-raw logo fails. Failures are logged to /tmp/divinityos-fastfetch.log.
+
+Theme: pure black, greyscale, thin soft-white bar cursor, soft-white selection,
+output 38;2;216;216;216 and separators 38;2;122;122;122.
+
+DESKTOP PANELS / REFRESH
+------------------------
+Waybar (top, rounded translucent capsules, surface rgba(0,0,0,0.92)):
+  left   workspaces and focused window title
+  centre mpris pill — click it or press Super+M to toggle the music dropdown
+  right  ▧ waypaper, ⟳ update badge, clock, tray, ▾ performance, ⏻ power
+The cpu, memory and pulseaudio pills, and any aliases for them, are gone; there
+is still no network or battery module. The far-right ⏻ pill opens wlogout.
+
+- Music (`divinityos-music`): a GTK3 layer-shell dropdown under the bar showing the
+  current Spotify cover as a lightly frosted background, bold title/artist at
+  the top left, PLAYING/PAUSED status, a spinning vinyl with the cover as its
+  centre label, a seekable elapsed/total bar and flat outline-free playback
+  buttons directly beneath it. Text, buttons and both bars switch between
+  plain white (dark art) and plain black (light art). A slim flat vertical
+  volume bar sits on the right edge. The Waybar
+  pill shows only icon/title/artist. Spotify's own stream volume is the only
+  one changed. No extra widget framework is required.
+- Performance (`divinityos-stats`): the ▾ pill opens a small corner dropdown with
+  CPU, GPU, VRAM, RAM, DISK and TEMP bars. RAM shows actual used/total GiB, and
+  CPU lists every core (`c0   2% 53C`) with usage plus a hwmon temperature;
+  `k10temp`/`coretemp`/`zenpower`/`cpu` are preferred over stale `acpitz`
+  zones. GPU and VRAM show `n/a` without `nvidia-smi`.
+- Power (`⏻`, far right): opens `wlogout`; tooltip is "Power — open session
+  menu (reboot, shut down, suspend)". All buttons use `loginctl` verbs. See
+  POWER / SESSION ACTIONS below.
+- Waypaper (`▧`): the pill launches `waypaper` directly to choose a wallpaper.
+- Refresh (`divinityos-refresh`): saves and restores exact monitor modes at login and
+  watches live changes from wdisplays/wlr-randr.
+    divinityos-refresh status        compare current and saved modes
+    divinityos-refresh set <hz>      choose a rate from the mode's advertised modes
+  The saved default is the 170 Hz mode `1920x1080@169.99699`, pinned in
+  hyprland.lua and persisted by divinityos-refresh. Only modes advertised in
+  `availableModes` can be persisted; the old 60 Hz / 119.98 Hz test notes are
+  obsolete.
+- Palette: see RICE / THEMING above. The same greyscale is repeated across the
+  rice files and the accent-cycling scripts, not generated from a template.
+
+PREINSTALLED SOFTWARE
+---------------------
+Desktops: Hyprland 0.57, waybar, wofi, mako, hyprpaper, hypridle, hyprlock,
+hyprsunset, SDDM. regular Plasma 6.8.3 (Wayland) is an opt-in profile installed
+only when selected.
+Terminals/editors: kitty, foot, wezterm, alacritty, neovim, zellij, tmux,
+ranger, pcmanfm, Dolphin.
+Apps: Firefox, Discord, OpenCode, Spotify, Waypaper, mpv, imv, Lutris, Heroic,
+btop, fastfetch, pavucontrol, blueman,
+nm-connection-editor.
+Gaming: gamescope, gamemode (`gamemoderun` / `gamemoded`), MangoHud, vkBasalt
+(library only, no launcher), vkd3d-proton, dosbox-staging, scummvm, corectrl,
+ananicy-cpp (`ananicy-cpp.initd` service), earlyoom, preload, irqbalance,
+thermald, RyzenAdj, scx.
+Fonts: Inter, JetBrains Mono (Nerd Font), Noto.
+Tools: Portage, sudo, NetworkManager, nftables/iptables, smartmontools,
+nvme-cli, udisks/udiskie, wl-clipboard/cliphist, grim/slurp, wdisplays,
+wlr-randr, kanshi, PipeWire/ WirePlumber, Vulkan/Mesa tooling.
+Installer can add fish, zsh and the opt-in apps listed above. Flatpak is
+installed by default with the Flathub remote, so Prism Launcher (Minecraft)
+and Sober (Roblox) install straight from Flathub.
+Wine and native Steam are NOT included (32-bit/multilib); osu! stable runs
+through osu-winello, which bundles its own patched wine-osu and Steam runtime
+(only zenity is needed from the host).
+
+GAMING / PERFORMANCE
+--------------------
+- zram swap: RAM/2 capped at 8 GiB, zstd, priority 100 (local.d divinityos.start).
+- sysctl tuning: vm.swappiness=100, vfs_cache_pressure=50,
+  vm.max_map_count=2147483642, split_lock_mitigate=0, netdev_max_backlog.
+- gamemode, MangoHud, gamescope, vkBasalt, vkd3d-proton, Lutris, Heroic.
+- `divinityos-gaming status`            what is running and with what
+  `divinityos-gaming gamescope [cmd…]` run a command in gamescope
+  `divinityos-gaming gamescope-session` SteamOS-style session
+  `divinityos-gaming mangohud-toggle`  flip MangoHud
+  `divinityos-gaming proton install|list` fetch/list Proton-GE
+  `divinityos-gaming tune <profile>`   apply an scx/CPU profile
+  `divinityos-gaming bench <cmd…>`     run with MangoHud + logging
+- Steam and 32-bit Windows games need multilib. Options: Flatpak Steam
+  (recommended), Distrobox, or a future multilib DivinityOS build. If selected,
+  the installer writes /etc/divinityos/steam-unavailable.txt.
+- NVIDIA: x11-drivers/nvidia-drivers is installed; nouveau is blacklisted.
+  Choosing NVIDIA in the installer adds nvidia-drm.modeset=1 and dracut
+  force_drivers. AMD/Intel systems ignore it.
+
+UPDATES / PACKAGES
+------------------
+Portage + OpenRC. `divinityos-update` and `emerge` prefer prebuilt binaries:
+`EMERGE_DEFAULT_OPTS` includes `--getbinpkg`, and
+`/etc/portage/binrepos.conf/gentoo.conf` pins Gentoo's
+`releases/amd64/binpackages/23.0/x86-64-v3` binhost. A binary is used only when
+its version, USE flags and CPU flags match; mismatches, `~amd64` packages newer
+than the binhost and DivinityOS/overlay-only packages fall back to source. We
+deliberately do NOT use `-G`, `-K` or `--binpkg-respect-use=n`, so a binary with
+wrong USE flags is never forced onto the machine. `divinityos-update` reports which
+updates were binary vs source and prints an honest total; the Waybar update
+counter accepts both `[binary` and `[ebuild` emerge lines.
+Repos: gentoo, divinityos (local overlay /usr/local/portage/divinityos); build-only
+overlays may be disabled under /etc/portage/repos.conf.disabled.
+
+  sudo divinityos-update              refresh DivinityOS overlay, sync repos, rebuild
+                                 @world, depclean, config, kernel + GRUB,
+                                 Flatpak, rice; log /var/log/divinityos-update.log
+  sudo divinityos-update --check      show what would change
+  sudo divinityos-update --yes        non-interactive config merges
+  --fast | --fast-binpkg         faster binaries (--binpkg-changed-deps=n),
+                                  still with strict USE matching
+  --strict-use | --respect-use   force --binpkg-respect-use=y
+  --buildpkg                     cache remaining source builds locally
+  --no-compile                   abort if any source build would be needed
+  --no-sync | --no-flatpak | --no-depclean | --no-kernel | --quiet
+
+  Run `sudo divinityos-update` yourself when the Waybar badge appears; nothing
+  applies updates automatically. divinityos-update first refreshes the local DivinityOS
+  overlay from GitHub (auto-sync=no, so emerge --sync alone would never see new
+  DivinityOS ebuilds), rebuilds @world, and explicitly updates sys-kernel/divinityos-kernel
+  (it is not in @world). It regenerates /boot/grub/grub.cfg when a new kernel
+  image lands and tells you to reboot.
+  Kernel security fixes are shipped as a new ebuild revision in the DivinityOS repo;
+  one `divinityos-update` on each machine picks them up. Manual Portage commands
+  remain available below.
+
+  sudo emerge --sync
+  sudo emerge -av <package>
+  sudo emerge -avuDN @world
+  sudo emerge --depclean
+  sudo dispatch-conf
+
+SERVICES (OpenRC)
+-----------------
+Default: dbus, elogind, NetworkManager, syslog-ng, acpid, local (runs
+/etc/local.d/divinityos.start: zram with zstd/lzo-rle, sysctl, wallpaper),
+ananicy-cpp.initd (the real OpenRC service name), irqbalance, display-manager
+(SDDM) for graphical profiles.
+Installer toggles: bluetooth, sshd, nftables.
+  rc-service <name> status|start|stop|restart
+  rc-update add|del <name> default
+Logs: /var/log/rc.log, `rc-status`, `dmesg`.
+
+DIVINITYOS COMMANDS
+--------------
+divinityos-installer     install DivinityOS (TUI, --gui, --check, --config -y)
+divinityos-update        system updater
+divinityos-rice          apply/repair/verify/toggle the rice
+divinityos-dotfiles      expert CLI option for advanced dotfiles profiles
+divinityos-fastfetch     print the DivinityOS fastfetch card
+divinityos-chafa-logo    render the chafa symbol logo used by fastfetch
+divinityos-shell         terminal wrapper (card once, then $SHELL)
+divinityos-session       start Hyprland / gamescope / safe session
+divinityos-autostart     start portals, polkit, bar/shell and wallpaper
+divinityos-portals       start XDG portals + a polkit agent (OpenRC)
+divinityos-menu          curated wofi application launcher (Super+D / Super+R)
+divinityos-music         MPRIS music dropdown (Super+M; also the mpris pill)
+divinityos-stats         per-core CPU usage + temps, RAM used/total, GPU/VRAM,
+                    disk and temperatures (the ▾ pill)
+divinityos-refresh       save/restore and watch exact monitor refresh modes
+divinityos-wallpaper     render/apply/cycle wallpaper, --daemon
+divinityos-shot          screenshots (region/window/output/full); Super+Shift+S snips
+divinityos-gaming        gaming helpers and status
+divinityos-plasma-setup  apply the Plasma Deep Black setup
+divinityos-settings      session-aware settings launcher
+
+FILES / PATHS / LOGS
+--------------------
+/usr/share/divinityos/                 branding, rice, dotfiles, this file
+/usr/share/divinityos/rice/            theme source of truth
+/usr/share/divinityos/dotfiles/        monochrome rice tree
+/usr/share/divinityos/sessions/        SDDM-visible session entries
+/etc/divinityos/                       installer config and notes
+/etc/skel/                        themed skeleton for new accounts
+/etc/local.d/divinityos.start          zram/sysctl/wallpaper boot glue
+/etc/bash/bashrc.d/00-divinityos-fastfetch.bash
+/etc/zsh/zshrc
+/etc/fish/conf.d/00-divinityos-fastfetch.fish
+/etc/sddm.conf.d/10-divinityos.conf
+/etc/portage/binrepos.conf/gentoo.conf  Gentoo x86-64-v3 binhost for emerge
+/usr/share/divinityos/rice/wlogout/layout     power buttons (loginctl verbs)
+/usr/local/portage/divinityos/         DivinityOS ebuild overlay
+/var/log/divinityos-install.log      installer log
+/var/log/divinityos-update.log         updater log
+/var/log/rc.log                   OpenRC log
+/tmp/divinityos-autostart.log          session autostart log
+/tmp/divinityos-portals.log            portal/polkit log
+/tmp/divinityos-fastfetch.log          fastfetch failures
+~/.local/state/divinityos/rice.manifest  managed-file hashes (user-owned)
+
+TROUBLESHOOTING
+---------------
+- Rice missing/odd: `divinityos-rice --user --force`, then log out and in.
+- No waybar: `divinityos-rice --toggle-panel` or run `waybar`; check
+  `divinityos-rice --doctor` and /tmp/divinityos-autostart.log.
+- fastfetch blank: run `divinityos-fastfetch`; read /tmp/divinityos-fastfetch.log.
+  Remove DIVINITYOS_FASTFETCH_SHOWN to force it in the current shell.
+- No polkit prompt: check /tmp/divinityos-portals.log and that
+  /usr/libexec/dbus-daemon-launch-helper is 4754 root:messagebus; restart
+  the session or run `divinityos-portals`.
+- Hyprland starts with no bar/autostart: check
+  ~/.config/hypr/hyprland.lua exists and starts with the DivinityOS header (not
+  the upstream example), run `divinityos-rice --doctor`, and look at
+  /tmp/divinityos-autostart.log. `divinityos-rice --user --force` restores it.
+- More than one session in SDDM: the greeter lists /usr/share/divinityos/sessions,
+  which the installer fills with only the chosen profile. A second entry means
+  a stale .desktop was left in that directory; remove it and check
+  /etc/sddm.conf.d/20-divinityos-session.conf. Plasma should not be there unless
+  the Plasma profile was chosen.
+- No sound: `rc-service elogind status`, `pavucontrol`; PipeWire runs per
+  user (wireplumber).
+- Installer log: /var/log/divinityos-install.log; install config
+  /etc/divinityos/install.toml.
+- Compositor problems: check `divinityos-rice --doctor`, /tmp/divinityos-autostart.log
+  and `journalctl --user -b`; Hyprland logs to stdout and DivinityOS does not
+  configure a dedicated Hyprland log file.
+
+KNOWN LIMITATIONS / NOTES
+-------------------------
+- 64-bit only image: no Wine, native Steam, winetricks, protontricks or
+  goverlay. Use Flatpak Steam or Distrobox.
+- regular Plasma 6.8.3 (opt-in profile) is Wayland-only here (no startplasma-x11).
+- /usr/share/xsessions/Xsession.desktop is the standard xinit entry; SDDM
+  does not offer it because DivinityOS points SessionDir at
+  /usr/share/divinityos/sessions.
+- Gentoo binaries are used only when version/USE/CPU flags match; with
+  `~amd64` and DivinityOS-specific flags, some updates still compile from source.
+  DivinityOS-only and overlay packages always compile from source.
+- No `systemctl`: use `loginctl` for power actions and `rc-service`/`rc-update`
+  for services.
+- GitHub social preview cannot be set from the CLI.
+
+MAINTAINER / RELEASE WORKFLOW (FROM DIVINITYOS ITSELF)
+-------------------------------------------------
+You do not need to boot another distro to publish an update. On a running
+DivinityOS system, as root:
+
+  git clone https://github.com/ugss96/DivinityOS.git
+  cd DivinityOS
+  emerge -av dev-vcs/git dev-lang/rust app-arch/p7zip dev-util/github-cli  # build/publish tools
+  gh auth login                 # authenticate once for release uploads
+  ./build.sh fetch              # stage3, portage, kernel patches, overlays, crate vendor
+  ./build.sh bootstrap          # fresh chroot (or reuse an existing one)
+  ./build.sh kernel
+  ./build.sh rootfs             # includes this DIVINITYOS-INFO.txt via divinityos-theme
+  bash scripts/50-check.sh      # source regression guards: must report 0 problems
+  ./build.sh iso                # build/divinityos-1.1-Ashen-amd64.iso
+
+Verify before publishing: `divinityos-update --check`, `waypaper --help`,
+`divinityos-stats` core/RAM output, and that the ISO's `divinityos/version` matches
+`DIVINITYOS_VERSION=1.1-Ashen`. Keep the USB stick mounted, then copy the ISO over
+the old one on Ventoy (and refresh `divinityos-version.txt`), split it for GitHub,
+verify `sha256sum -c SHA256SUMS.txt`, and publish a **new** `v1.1` release with
+`gh release create v1.1 --notes-file docs/releases/v1.1.md --latest ...`.
+Keep `v1.01` and `v1.03` untouched as historical releases. Never shut the machine down
+as part of a release; only reboot when you deliberately test the new kernel.
+
+Source of truth for identity is `branding/version` (`DIVINITYOS_VERSION="1.1"`).
+Maintenance fixes that must reach installed machines need a new package
+revision (`divinityos-theme-1.0-r53`) and a new tag; `divinityos-update` refreshes the
+overlay from `main`, so commit and push the source before publishing assets.
+Before wiping another OS's drive, keep a verified backup and confirm DivinityOS
+boots and installs from its own SSD.
+
+LINKS
+-----
+Source and releases : https://github.com/ugss96/DivinityOS
+Installed guide     : /usr/share/divinityos/DIVINITYOS-INFO.txt (this file)
+Roadmap             : ROADMAP.md
+Architecture        : docs/ARCHITECTURE.md
+Build guide         : docs/BUILD.md
+Release guide       : docs/RELEASE.md

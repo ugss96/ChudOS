@@ -1,0 +1,6 @@
+[General]
+Name=DivinityOS
+LogoPath=/usr/share/divinityos/logo.svg
+Website=https://github.com/ugss96/DivinityOS
+Version=1.1 "Ashen"
+Variant=Hyprland / KDE Plasma

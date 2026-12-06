@@ -1,6 +1,6 @@
 EAPI=8
 
-DESCRIPTION="Arch Linux package manager (pacman) — GothAngelsOS application layer"
+DESCRIPTION="Arch Linux package manager (pacman) — DivinityOS application layer"
 HOMEPAGE="https://archlinux.org/"
 SRC_URI="https://archive.archlinux.org/packages/p/pacman/${P}.pkg.tar.zst"
 

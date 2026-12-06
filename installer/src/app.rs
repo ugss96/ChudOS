@@ -230,7 +230,7 @@ impl App {
             should_quit: false,
             dry_run,
             yes,
-            log_path: log.unwrap_or_else(|| PathBuf::from("/var/log/gothangelsos-install.log")),
+            log_path: log.unwrap_or_else(|| PathBuf::from("/var/log/divinityos-install.log")),
             prefilled: false,
             region_source,
             list_area: None,

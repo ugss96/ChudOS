@@ -1410,7 +1410,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "gothangelsos-installer"
+name = "divinityos-installer"
 version = "1.0.0"
 dependencies = [
  "anyhow",

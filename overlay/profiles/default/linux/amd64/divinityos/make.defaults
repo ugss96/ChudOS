@@ -1,0 +1,42 @@
+# DivinityOS amd64 profile defaults.
+# The parent is Gentoo's stock amd64/23.0 merged-usr profile (merged-/usr is
+# the default in 23.0). Everything below is what makes DivinityOS different.
+
+DIVINITYOS_OS="1"
+DIVINITYOS_VERSION="1.1"
+
+# Init and session. OpenRC + elogind; systemd is masked by use.mask.
+USE="elogind -systemd"
+
+# DivinityOS ships a Wayland-first desktop. X stays enabled for XWayland and for
+# the handful of games/tools that still need it.
+USE="${USE} wayland X"
+
+# Gaming-relevant defaults that everything benefits from.
+USE="${USE} vulkan opengl egl gbm vaapi vdpau pipewire pulseaudio alsa"
+
+# Quality-of-life defaults.
+USE="${USE} udisks policykit dbus udev bluetooth networkmanager threads"
+
+# Reduce the things that bloat a gaming image.
+USE="${USE} -gnome -kde -doc -test -debug -cups -samba -ldap -kerberos"
+
+# Our overlay's license policy: free software plus the redistributable blobs
+# (firmware, microcode, Steam runtime) that a gaming OS needs.
+ACCEPT_LICENSE="@FREE @BINARY-REDISTRIBUTABLE"
+
+# Do not let the tree silently pull in a dist-kernel; we build our own.
+USE="${USE} -dist-kernel"
+
+# DivinityOS defaults to the testing keyword for the desktop/gaming layer only.
+ACCEPT_KEYWORDS="amd64"
+
+# 64-bit only: this image does not ship a multilib runtime (no 32-bit Steam).
+ABI_X86="64"
+
+# Bootloader and live-medium defaults.
+GRUB_PLATFORMS="efi-64 pc"
+
+# L10N/LINGUAS: install English by default; add more via make.conf.
+L10N="en"
+LINGUAS="en"

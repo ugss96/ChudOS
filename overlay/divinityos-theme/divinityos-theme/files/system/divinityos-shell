@@ -1,0 +1,19 @@
+#!/bin/sh
+export LANG="${LANG:-C.UTF-8}"
+# DivinityOS shell wrapper.
+# kitty is configured with `shell /usr/bin/divinityos-shell`, so every interactive
+# terminal shows the DivinityOS fastfetch card before handing over to the user's
+# real shell. Nested shells are left alone via DIVINITYOS_FASTFETCH_SHOWN.
+if [ "$#" -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${DIVINITYOS_FASTFETCH_SHOWN:-}" ]; then
+	export DIVINITYOS_FASTFETCH_SHOWN=1
+	if command -v divinityos-fastfetch >/dev/null 2>&1; then
+		divinityos-fastfetch 2>/dev/null || true
+	elif command -v fastfetch >/dev/null 2>&1; then
+		fastfetch 2>/dev/null || true
+	fi
+fi
+
+shell="${SHELL:-/bin/bash}"
+# Never recurse if SHELL itself points at this wrapper.
+[ "$shell" = "/usr/bin/divinityos-shell" ] && shell=/bin/bash
+exec "$shell" "$@"

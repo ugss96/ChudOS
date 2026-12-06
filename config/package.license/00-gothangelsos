@@ -1,7 +1,0 @@
-# License acceptances specific to GothAngelsOS.
-# @FREE and @BINARY-REDISTRIBUTABLE are already global in make.conf; only
-# licenses that belong to neither group need an explicit entry here.
-games-util/steam-launcher ValveSteamLicense
-games-emulation/dosbox-staging XMAME
-net-im/discord all-rights-reserved
-media-sound/spotify Spotify

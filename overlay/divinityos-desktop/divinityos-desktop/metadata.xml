@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="project">
+		<email>ugss96@users.noreply.github.com</email>
+		<name>DivinityOS</name>
+	</maintainer>
+	<longdescription lang="en">
+		Meta-package for the DivinityOS desktop: Hyprland on Wayland, waybar, wofi,
+		SDDM, the DivinityOS rice, and the Wayland toolset.
+	</longdescription>
+	<use>
+		<flag name="bluetooth">Install the BlueZ stack and blueman.</flag>
+		<flag name="browser">Install Firefox as the default browser.</flag>
+	</use>
+</pkgmetadata>

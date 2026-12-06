@@ -1,0 +1,457 @@
+/* DivinityOS Discord — kitty-like glass: no filled surfaces, no box outlines. */
+
+html, body,
+[class*="app"], [class*="App"],
+[class*="container"], [class*="Container"],
+[class*="sidebar"], [class*="Sidebar"],
+[class*="guilds"], [class*="Guilds"],
+[class*="chat"], [class*="Chat"],
+[class*="scroller"], [class*="Scroller"],
+[class*="layer"], [class*="Layer"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* Discord paints many surfaces with plain div backgrounds. Keep images and
+   avatars intact, but remove the flat fills and heavy shadows. */
+*:not(img):not(svg):not(video):not(canvas) {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+*:not(img):not(svg):not(video):not(canvas)::before,
+*:not(img):not(svg):not(video):not(canvas)::after {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+/* Every control stays white: text, icons, pseudo glyphs and Discord's many
+   <div class="...button..."> controls that are not real <button>s. */
+button, button *, button::before, button::after,
+[role="button"], [role="button"] *, [role="button"]::before, [role="button"]::after,
+[class*="button"], [class*="button"] *, [class*="Button"], [class*="Button"] * {
+  color: #FFFFFF !important;
+}
+button svg, button svg *, [role="button"] svg, [role="button"] svg *,
+[class*="button"] svg, [class*="button"] svg *,
+[class*="Button"] svg, [class*="Button"] svg *,
+button path, button circle, button rect, button g,
+[role="button"] path, [role="button"] circle, [role="button"] rect, [role="button"] g {
+  fill: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+}
+
+/* No box outlines anywhere in the app. Menus keep their own border below. */
+:is(
+  [class*="card"], [class*="Card"],
+  [class*="panel"], [class*="Panel"],
+  [class*="tile"], [class*="Tile"],
+  [role="listitem"]
+) {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Menus and dialogs stay readable; the app itself stays glassy. */
+:is(
+  [class*="popout"], [class*="Popout"],
+  [class*="modal"], [class*="Modal"],
+  [class*="tooltip"], [class*="Tooltip"],
+  [role="dialog"], [role="menu"], [role="listbox"]
+) {
+  background: rgba(12, 12, 16, .96) !important;
+  background-color: rgba(12, 12, 16, .96) !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+}
+
+/* Solid white text against arbitrary wallpapers — no see-through lettering. */
+[class*="text"], [class*="Text"],
+[class*="name"], [class*="Name"],
+[class*="title"], [class*="Title"],
+[class*="message"], [class*="Message"] {
+  color: #FFFFFF !important;
+}
+/* Kill the opaque gradient sheets Discord paints behind the chat. */
+[aria-hidden="true"] > div,
+[class*="background"], [class*="Background"] {
+  background-image: none !important;
+}
+
+/* Typed composer text is deliberately dimmer than chat messages. Discord's
+   current editor is Slate; cover the editor element AND its text leaves so
+   inherited colour cannot be overwritten by a child rule. */
+[contenteditable="true"],
+[data-slate-editor="true"],
+[role="textbox"],
+[class*="editorTextArea_"],
+[class*="textArea_"],
+[class*="TextArea"],
+[class*="channelTextArea_"],
+[class*="messageTextArea_"],
+[data-slate-string],
+[data-slate-node="text"],
+[data-slate-leaf] {
+  color: rgba(255, 255, 255, .68) !important;
+  caret-color: #FFFFFF !important;
+}
+
+/* Speaking ring: Discord paints a green edge either as an outline on the
+   avatarSpeakingOutline_ helper or as a box-shadow on the avatar itself.
+   Force a clear blue ring on the avatar only (never the whole row), in every
+   client build. Box-shadow is cleared on the helper so the two never stack. */
+[class*="speaking_"] [class*="avatarSpeakingOutline_"],
+[class*="avatarSpeakingOutline_"][class*="speaking_"] {
+  outline: 2px solid #5865F2 !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+}
+[class*="voiceUser_"][class*="speaking_"] [class*="avatar_"],
+[class*="voiceUser_"][class*="speaking_"] [class*="Avatar_"],
+[class*="voiceUser_"][class*="speaking_"] img,
+[class*="speaking_"] [class*="avatar"],
+[class*="speaking_"] [class*="Avatar"],
+[class*="speaking_"][class*="avatar"],
+[class*="speaking_"][class*="Avatar"] {
+  outline: 2px solid #5865F2 !important;
+  outline-offset: 2px !important;
+  border-radius: 50% !important;
+}
+[class*="voiceUser_"][class*="speaking_"] {
+  opacity: 1 !important;
+}
+
+/* Mentions are blue boxes by default. Keep this scoped to the mention chips
+   themselves so nothing else in the app picks up a blue fill. */
+.mention,
+[class*="fileMention_"],
+[class*="selectedMention_"] {
+  background-color: rgba(59, 130, 246, .22) !important;
+  border: 1px solid rgba(96, 165, 250, .85) !important;
+  border-radius: 4px !important;
+  color: #BFDBFE !important;
+  padding: 0 3px !important;
+}
+
+/* If a message actually pings you, only its mention box turns red. The message
+   row itself keeps Discord's normal highlight — no red surfaces anywhere else. */
+.message--mentioned .mention,
+[class*="message"][class*="mentioned"] .mention,
+[class*="message_"][class*="mentioned_"] .mention,
+[data-mentioned="true"] .mention {
+  background-color: rgba(239, 68, 68, .24) !important;
+  border-color: rgba(248, 113, 113, .95) !important;
+  color: #FECACA !important;
+}
+
+/* Arrow-key navigation through autocomplete, slash commands and dropdowns
+   marks the active row with aria-selected/data-selected/focused. Give that
+   row a thin inset outline instead of relying on Discord's removed fills. */
+:is(
+  [role="option"], [role="listitem"],
+  [class*="option"], [class*="Option"],
+  [class*="suggestion"], [class*="Suggestion"],
+  [class*="item_"], [class*="Item_"]
+):is(
+  [aria-selected="true"], [data-selected="true"], [data-selected],
+  [class*="focused_"], [class*="selected_"], :focus-visible
+) {
+  outline: 1px solid rgba(96, 165, 250, .9) !important;
+  outline-offset: -1px !important;
+  border-radius: 4px !important;
+}
+
+/* --- Scoped exceptions after the global resets -------------------------
+   The rules above intentionally flatten Discord. These exceptions restore
+   the handful of controls that must stay legible without weakening the
+   glass theme everywhere. Each selector outranks the blanket resets. */
+
+/* Voice/stream volume: the track, fill and knob must stay white even though
+   the global reset removes every background. */
+*:not(img):not(svg):not(video):not(canvas)[class*="volume_"] [class*="progressBar_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="volume_"] [class*="progressTrack_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="volumeSlider_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="volumeBar_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="progressBar_"] {
+  background-color: rgba(255, 255, 255, .26) !important;
+  border-radius: 999px !important;
+}
+*:not(img):not(svg):not(video):not(canvas)[class*="volume_"] [class*="progressFill_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="volumeSlider_"] [class*="progressFill_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="progressBar_"] [class*="progressFill_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="progressKnob_"] {
+  background-color: #FFFFFF !important;
+  border-radius: 999px !important;
+}
+
+/* Speaking ring: module 556525 sets boxShadow inline, which the global
+   box-shadow:none reset removes. Restore a blue ring with an important scoped
+   rule, matching the avatarSpeakingOutline_ block above. */
+*:not(img):not(svg):not(video):not(canvas)[class*="speaking_"] [class*="avatarSpeakingOutline_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="voiceUser_"][class*="speaking_"] [class*="avatar_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="voiceUser_"][class*="speaking_"] [class*="Avatar_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="voiceUser_"][class*="speaking_"] img,
+*:not(img):not(svg):not(video):not(canvas)[class*="speaking_"] [class*="avatar"],
+*:not(img):not(svg):not(video):not(canvas)[class*="speaking_"] [class*="Avatar"] {
+  box-shadow: 0 0 0 2px #5865F2 !important;
+  outline: 2px solid #5865F2 !important;
+  outline-offset: 2px !important;
+  border-radius: 50% !important;
+}
+
+/* Add a Server: keep the white circular plate but draw the plus in dark ink
+   so it is not white-on-white. */
+#create-join-button svg path,
+[data-list-item-id^="guildsnav"] #create-join-button svg path,
+[aria-label*="Add a Server" i] svg path,
+[aria-label*="add a server" i] svg path {
+  fill: #0B0B0E !important;
+  stroke: #0B0B0E !important;
+  color: #0B0B0E !important;
+}
+
+/* GIF/emoji controls: the button plate stays transparent. The GIF icon is a
+   single evenodd path, so its letters are holes; a dark backing clipped to the
+   icon makes them read black while the badge itself stays white. */
+*:not(img):not(svg):not(video):not(canvas)[class*="expressionPickerButton_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="emojiButton_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="gifButton_"],
+*:not(img):not(svg):not(video):not(canvas)[aria-label*="emoji" i],
+*:not(img):not(svg):not(video):not(canvas)[aria-label*="gif" i] {
+  background-color: transparent !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+[aria-label*="gif" i] svg,
+[class*="gifButton_"] svg {
+  background-color: #0B0B0E !important;
+  clip-path: inset(8.33% round 3px) !important;
+  border-radius: 3px !important;
+}
+[aria-label*="gif" i] svg path,
+[class*="gifButton_"] svg path {
+  fill: #FFFFFF !important;
+  stroke: none !important;
+}
+[aria-label*="emoji" i] svg,
+[class*="emojiButton_"] svg {
+  background-color: transparent !important;
+}
+[aria-label*="emoji" i] svg path,
+[class*="emojiButton_"] svg path,
+[class*="expressionPickerButton_"] svg path:not([fill-rule="evenodd"]) {
+  fill: #FFFFFF !important;
+  stroke: none !important;
+}
+
+/* Expression / emoji / GIF / sticker pickers and every nested submenu:
+   Discord's popout positioning wrappers are far larger than the visible menu.
+   Keep every wrapper transparent so the dark glass hugs only the real menu.
+   Covers both old and new picker class spellings across client versions. */
+*:not(img):not(svg):not(video):not(canvas)[class*="popout"]:has(
+  [class*="expressionPicker"], [class*="ExpressionPicker"],
+  [class*="emojiPicker"], [class*="EmojiPicker"],
+  [class*="gifPicker"], [class*="GifPicker"],
+  [class*="stickerPicker"], [class*="StickerPicker"],
+  [class*="menuContainer"], [class*="MenuContainer"],
+  [role="listbox"]
+),
+*:not(img):not(svg):not(video):not(canvas)[class*="Popout"]:has(
+  [class*="expressionPicker"], [class*="ExpressionPicker"],
+  [class*="emojiPicker"], [class*="EmojiPicker"],
+  [class*="gifPicker"], [class*="GifPicker"],
+  [class*="stickerPicker"], [class*="StickerPicker"],
+  [class*="menuContainer"], [class*="MenuContainer"],
+  [role="listbox"]
+),
+*:not(img):not(svg):not(video):not(canvas)[class*="layer"]:has(
+  [class*="expressionPicker"], [class*="emojiPicker"],
+  [class*="gifPicker"], [class*="stickerPicker"]
+),
+*:not(img):not(svg):not(video):not(canvas)[class*="Layer"]:has(
+  [class*="expressionPicker"], [class*="emojiPicker"],
+  [class*="gifPicker"], [class*="stickerPicker"]
+),
+*:not(img):not(svg):not(video):not(canvas)[class*="expressionPicker"] [class*="popout"],
+*:not(img):not(svg):not(video):not(canvas)[class*="expressionPicker"] [class*="Popout"],
+*:not(img):not(svg):not(video):not(canvas)[class*="expressionPicker"] [role="listbox"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+/* Only the innermost menu paints the glass surface, so its size matches the
+   actual emoji/GIF/sticker content instead of the oversized popout wrapper. */
+*:not(img):not(svg):not(video):not(canvas)[class*="menuContainer_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="expressionPicker_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="emojiPicker_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="gifPicker_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="stickerPicker_"] {
+  background: rgba(12, 12, 16, .96) !important;
+  background-color: rgba(12, 12, 16, .96) !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+}
+
+/* Server rail: selected square becomes a small white dot; notifications
+   become a white circle in the bottom-right instead of a red counter. */
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="animatedHalfPillContainer_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="guildsNav"] [class*="animatedHalfPillContainer_"],
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="selectedPill_"] {
+  background-color: #FFFFFF !important;
+  border-radius: 999px !important;
+  width: 6px !important;
+  height: 6px !important;
+  inset-inline-start: 2px !important;
+  inset-block-start: 25px !important;
+  top: 25px !important;
+  bottom: auto !important;
+}
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="badge"]:not([class*="animatedHalfPillContainer_"]),
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="Badge"]:not([class*="animatedHalfPillContainer_"]),
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="mentionCount"],
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="unreadCount"],
+*:not(img):not(svg):not(video):not(canvas)[data-list-item-id^="guildsnav"] [class*="unreadPill_"] {
+  position: absolute !important;
+  inset-inline-end: -2px !important;
+  inset-block-end: -2px !important;
+  bottom: -2px !important;
+  inset-block-start: auto !important;
+  top: auto !important;
+  width: 8px !important;
+  height: 8px !important;
+  min-width: 8px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background-color: #FFFFFF !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  text-indent: -9999px !important;
+  overflow: hidden !important;
+}
+
+/* Messages that mention you or reply to you get a lighter red row than the
+   mention chip. Normal blue mentions and all other rows are untouched.
+   Do NOT exclude [class*="mention"] here: the message row's own class is
+   "mentioned", which contains "mention", so that exclusion killed the rule. */
+*:not(img):not(svg):not(video):not(canvas)[class*="message"][class*="mentioned"],
+*:not(img):not(svg):not(video):not(canvas)[class*="message_"][class*="mentioned_"],
+*:not(img):not(svg):not(video):not(canvas)[class*="message"][data-mentioned="true"],
+*:not(img):not(svg):not(video):not(canvas)[class*="message_"]:has(
+  [class*="replyContext_"],
+  [class*="replyBar_"],
+  [class*="replyTo_"],
+  [class*="mentioned_"]
+) {
+  background-color: rgba(239, 68, 68, .14) !important;
+  border-radius: 6px !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Verified against the live Discord DOM (CDP), not guessed:
+   * GIF/emoji/sticker picker wrapper: section[role="dialog"] with
+     aria-label "Expression Picker" and class positionContainer_*. It fills
+     1474x486 while the real menu is its child drawerSizingWrapper_* (498x486).
+   * Profile popout: div[role="dialog"].popoutContainer_*.accountPopout_*.
+   Paint only the real picker drawer; leave the wrapper transparent.
+--------------------------------------------------------------------------- */
+section[role="dialog"][aria-label*="Picker" i],
+[role="dialog"][aria-label*="Expression Picker" i],
+[class*="positionContainer_"][role="dialog"]:has([class*="drawerSizingWrapper"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+[role="dialog"][aria-label*="Picker" i] [class*="drawerSizingWrapper"],
+[role="dialog"][aria-label*="Picker" i] [class*="contentWrapper_"],
+[class*="positionContainer_"][role="dialog"]:has([class*="drawerSizingWrapper"])
+  [class*="drawerSizingWrapper"] {
+  background: rgba(12, 12, 16, .96) !important;
+  background-color: rgba(12, 12, 16, .96) !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+/* CDP-verified: the selected GIF/Stickers/Emoji tab is
+   div.navButtonActive_58b0l2 inside the Expression Picker. The global
+   transparent reset removed its plate, leaving a floating white word. Give
+   that little pill a faint grey backing so it reads as a selected tab. */
+[role="dialog"][aria-label*="Picker" i] [class*="navButtonActive"],
+[role="dialog"][aria-label*="Picker" i] [class*="navButton_"][class*="active"],
+[role="dialog"][aria-label*="Picker" i] [class*="navItemActive"] {
+  background: rgba(255, 255, 255, .16) !important;
+  background-color: rgba(255, 255, 255, .16) !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  color: #FFFFFF !important;
+  opacity: 1 !important;
+}
+
+/* Profile / account popout: a faint readable grey plate. */
+[class*="accountPopout"][role="dialog"],
+[class*="popoutContainer"][role="dialog"] {
+  background: rgba(28, 28, 32, .74) !important;
+  background-color: rgba(28, 28, 32, .74) !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+/* Verified against the live Discord DOM (CDP): the server rail indicator is
+   span[class*="item_"] inside nav[aria-label="Servers sidebar"]. The selected
+   one adds [class*="selected_"] (8x40 pill); unread servers add
+   [class*="visible_"] (8x8 dot). Older builds used animatedHalfPillContainer/
+   selectedPill, so those rules never matched this client and the indicator
+   stayed see-through. Paint both states opaque white. */
+nav[aria-label="Servers sidebar"] [class*="item_"][class*="selected_"],
+nav[aria-label="Servers sidebar"] [class*="item_"][class*="visible_"]:not([class*="selected_"]) {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border: 0 !important;
+  border-radius: 0 4px 4px 0 !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  inset-inline-start: 0 !important;
+  left: 0 !important;
+  min-width: 8px !important;
+}
+nav[aria-label="Servers sidebar"] [class*="item_"][class*="selected_"] {
+  width: 8px !important;
+  height: 40px !important;
+}
+nav[aria-label="Servers sidebar"] [class*="item_"][class*="visible_"]:not([class*="selected_"]) {
+  width: 8px !important;
+  height: 8px !important;
+}
+
+/* Live CDP showed these indicator elements are still see-through: the channel
+   unread pill (unreadPill_*), new-content dots and the guild notification
+   circles (numberBadge_*) all lose their paint to the global transparent
+   reset. Paint them opaque white so they stay visible on the wallpaper. */
+[class*="unreadPill"],
+[class*="indicatorDot"],
+[class*="newContentDot"],
+nav[aria-label="Servers sidebar"] [class*="numberBadge"],
+nav[aria-label="Servers sidebar"] [class*="lowerBadge"] > * {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  color: transparent !important;
+  font-size: 0 !important;
+}

@@ -1,5 +1,5 @@
 ================================================================================
-GOTHANGELOSOS 1.034 "ASHEN" - MAINTENANCE / UPDATE HANDOFF
+DIVINITYOS 1.034 "ASHEN" - MAINTENANCE / UPDATE HANDOFF
 ================================================================================
 
 Audience: a future AI assistant (or the maintainer) tasked with changing the
@@ -8,13 +8,13 @@ installer, shipping updates, or cutting a release. Read this before editing.
 --------------------------------------------------------------------------------
 0. CRITICAL NAMING FACT - READ FIRST
 --------------------------------------------------------------------------------
-The kernel package is named gothangelsos-kernel.
+The kernel package is named divinityos-kernel.
 
   Current and correct names:
-    sys-kernel/gothangelsos-kernel
-    sys-kernel/gothangelsos-kernel-sources
-    kernel release string: 6.12.119-gothangelsos
-    installed image:      /boot/vmlinuz-6.12.119-gothangelsos
+    sys-kernel/divinityos-kernel
+    sys-kernel/divinityos-kernel-sources
+    kernel release string: 6.12.119-divinityos
+    installed image:      /boot/vmlinuz-6.12.119-divinityos
     installed modules:    /usr/src/linux-6.12 (source dir)
 
   The old pre-rebrand kernel package names are retained ONLY in the
@@ -24,7 +24,7 @@ The kernel package is named gothangelsos-kernel.
   collision on /boot/vmlinuz-* and /usr/src/linux-6.12. Those strings are
   build-time only and are never installed in the ISO.
 
-  There is no package called "web-kernel" either. It is gothangelsos-kernel.
+  There is no package called "web-kernel" either. It is divinityos-kernel.
 
   A clean build has zero legacy pre-rebrand packages installed. The shipped
   ISO, overlay, installer source, branding and config contain no references
@@ -33,13 +33,13 @@ The kernel package is named gothangelsos-kernel.
 --------------------------------------------------------------------------------
 1. REPO FACTS
 --------------------------------------------------------------------------------
-  Local source:   /home/brah/GothAngelsOS   (container mount inside builds: /gothangelsos)
-  Git remote:     https://github.com/ugss96/GothAngelsOS.git  (branch main)
-  Build container: gothangelsos-build  (Docker, /home/brah/GothAngelsOS mounted at /gothangelsos)
+  Local source:   /home/brah/DivinityOS   (container mount inside builds: /divinityos)
+  Git remote:     https://github.com/ugss96/DivinityOS.git  (branch main)
+  Build container: divinityos-build  (Docker, /home/brah/DivinityOS mounted at /divinityos)
   Version source of truth: branding/version
-  Current release: GothAngelsOS 1.034 "Ashen", ISO build/gothangelsos-1.034-Ashen-amd64.iso
+  Current release: DivinityOS 1.034 "Ashen", ISO build/divinityos-1.034-Ashen-amd64.iso
 
-  NOTE: the local source folder is /home/brah/GothAngelsOS (container mount /gothangelsos).
+  NOTE: the local source folder is /home/brah/DivinityOS (container mount /divinityos).
   It is only a local path, not part of the product. Do not rename it mid-build.
 
 --------------------------------------------------------------------------------
@@ -47,13 +47,13 @@ The kernel package is named gothangelsos-kernel.
 --------------------------------------------------------------------------------
 Everything hinges on this distinction.
 
-  CHANNEL A - reaches installed machines through `sudo gothangelsos-update`
+  CHANNEL A - reaches installed machines through `sudo divinityos-update`
   ---------------------------------------------------------------
-  `gothangelsos-update` first downloads the latest overlay tarball from
-  https://github.com/ugss96/GothAngelsOS/archive/refs/heads/main.tar.gz and swaps it
-  into /usr/local/portage/gothangelsos (the local repo is auto-sync = no, so plain
-  `emerge --sync` never sees new GothAngelsOS ebuilds). It then rebuilds @world,
-  explicitly emerges sys-kernel/gothangelsos-kernel (NOT in @world), regenerates GRUB
+  `divinityos-update` first downloads the latest overlay tarball from
+  https://github.com/ugss96/DivinityOS/archive/refs/heads/main.tar.gz and swaps it
+  into /usr/local/portage/divinityos (the local repo is auto-sync = no, so plain
+  `emerge --sync` never sees new DivinityOS ebuilds). It then rebuilds @world,
+  explicitly emerges sys-kernel/divinityos-kernel (NOT in @world), regenerates GRUB
   when a new /boot/vmlinuz-* appears, and re-applies the rice.
 
   RULE: any change under overlay/ reaches users this way, but ONLY after you
@@ -70,30 +70,30 @@ Everything hinges on this distinction.
 3. WHERE TO EDIT WHAT (CHANNEL A)
 --------------------------------------------------------------------------------
   Keybinds, waybar modules/CSS, fastfetch card, hyprland rules, transparency,
-  zram boot glue, SDDM seeding, GOTHANGELOSOS-INFO.txt
-      -> overlay/gothangelsos-theme/gothangelsos-theme/files/
-      -> bump the theme ebuild revision (currently gothangelsos-theme-1.0-r53;
-         next gothangelsos-theme-1.0-r54), regenerate Manifest if files changed.
+  zram boot glue, SDDM seeding, DIVINITYOS-INFO.txt
+      -> overlay/divinityos-theme/divinityos-theme/files/
+      -> bump the theme ebuild revision (currently divinityos-theme-1.0-r53;
+         next divinityos-theme-1.0-r54), regenerate Manifest if files changed.
 
-  gothangelsos-update, gothangelsos-rice, gothangelsos-fastfetch, system helpers
-      -> overlay/gothangelsos-theme/gothangelsos-theme/files/system/
-      -> same gothangelsos-theme revision bump.
+  divinityos-update, divinityos-rice, divinityos-fastfetch, system helpers
+      -> overlay/divinityos-theme/divinityos-theme/files/system/
+      -> same divinityos-theme revision bump.
 
   Kernel security fix / config fragment change
-      -> overlay/sys-kernel/gothangelsos-kernel/ and gothangelsos-kernel-sources/
+      -> overlay/sys-kernel/divinityos-kernel/ and divinityos-kernel-sources/
       -> add patched sources/patch, bump ebuild revision (e.g. 6.12-r1),
          regenerate Manifest with `ebuild ... manifest`.
-      -> fragment lives at files/gothangelsos-fragment.config (symlinked from
-         kernel/gothangelsos-fragment.config). Verify the built kernel has
+      -> fragment lives at files/divinityos-fragment.config (symlinked from
+         kernel/divinityos-fragment.config). Verify the built kernel has
          CONFIG_ZRAM_BACKEND_ZSTD=y and CONFIG_ZRAM_DEF_COMP="zstd".
-      -> NOTE: the kernel is not in @world; gothangelsos-update emerges it explicitly.
+      -> NOTE: the kernel is not in @world; divinityos-update emerges it explicitly.
 
-  New GothAngelsOS-only application
+  New DivinityOS-only application
       -> new directory under overlay/, add to the appropriate config/ set for
          fresh installs, commit, push.
 
   Ordinary app updates (Firefox, gaming stack, etc.)
-      -> nothing to do. Gentoo's repo supplies ebuilds; gothangelsos-update compiles.
+      -> nothing to do. Gentoo's repo supplies ebuilds; divinityos-update compiles.
 
 --------------------------------------------------------------------------------
 4. WHERE TO EDIT WHAT (CHANNEL B - NEW ISO REQUIRED)
@@ -107,7 +107,7 @@ Everything hinges on this distinction.
 
   Version, os-release, issue, logos
       -> branding/version (single source of truth), then config/make.conf,
-         overlay/gothangelsos-theme/gothangelsos-theme/files/GOTHANGELOSOS-INFO.txt, docs.
+         overlay/divinityos-theme/divinityos-theme/files/DIVINITYOS-INFO.txt, docs.
 
   Live environment, GRUB, squashfs, initramfs
       -> livecd/ and scripts/40-iso.sh
@@ -122,31 +122,31 @@ Everything hinges on this distinction.
 
   b) Validate BEFORE committing:
        cd installer && cargo check --offline && cd ..
-       bash -n scripts/*.sh overlay/gothangelsos-theme/gothangelsos-theme/files/system/*
+       bash -n scripts/*.sh overlay/divinityos-theme/divinityos-theme/files/system/*
        ./scripts/50-check.sh                       # must print 0 problem(s)
        # for rice/keybind edits, on a test install:
-       gothangelsos-rice --doctor
+       divinityos-rice --doctor
        hyprctl binds
 
   c) Commit and push to main:
        git add -A && git commit -m "..." && git push origin HEAD
 
-  d) For Channel A changes, on the target machine: sudo gothangelsos-update
-     (it pulls main, so push first). Check /var/log/gothangelsos-update.log.
+  d) For Channel A changes, on the target machine: sudo divinityos-update
+     (it pulls main, so push first). Check /var/log/divinityos-update.log.
 
   e) For Channel B changes, rebuild inside the container:
-       docker exec -w /gothangelsos gothangelsos-build ./build.sh rootfs
-       docker exec -w /gothangelsos gothangelsos-build ./build.sh iso
+       docker exec -w /divinityos divinityos-build ./build.sh rootfs
+       docker exec -w /divinityos divinityos-build ./build.sh iso
      or the full pipeline: ./build.sh all
      Stages: fetch, bootstrap, kernel, rootfs, iso. Output is
-     build/gothangelsos-1.034-Ashen-amd64.iso.
+     build/divinityos-1.034-Ashen-amd64.iso.
 
 --------------------------------------------------------------------------------
 6. CUTTING A NEW RELEASE VERSION
 --------------------------------------------------------------------------------
   Follow docs/RELEASE.md. Short version:
-    1. Bump branding/version (GOTHANGELOSOS_VERSION, GOTHANGELOSOS_VERSION_FULL, etc.).
-    2. Update GOTHANGELOSOS-INFO.txt, README.md, STATUS.md, and write
+    1. Bump branding/version (DIVINITYOS_VERSION, DIVINITYOS_VERSION_FULL, etc.).
+    2. Update DIVINITYOS-INFO.txt, README.md, STATUS.md, and write
        docs/releases/vX.md.
     3. Build + run scripts/50-check.sh + smoke-test the ISO.
     4. Compute SHA256, split the ISO into parts, write SHA256SUMS.txt + README.txt.
@@ -161,41 +161,41 @@ Everything hinges on this distinction.
   * Kernel fragment change needs a forced kernel rebuild; 20-kernel.sh checks
     the installed image against the fragment.
   * Reused chroots must have legacy pre-rebrand kernel packages removed first or
-    gothangelsos-kernel collides on /boot/vmlinuz-* (fixed in 20-kernel.sh).
-  * gothangelsos-kernel-sources Manifest BLAKE2B must be HEX, not base64, or Portage
-    renames the distfile and unpack fails. gothangelsos-kernel/Manifest is fine.
+    divinityos-kernel collides on /boot/vmlinuz-* (fixed in 20-kernel.sh).
+  * divinityos-kernel-sources Manifest BLAKE2B must be HEX, not base64, or Portage
+    renames the distfile and unpack fails. divinityos-kernel/Manifest is fine.
   * Plasma is opt-in (config/sets/plasma). Non-Plasma profiles unmerge it and
     remove plasma.desktop. SDDM must expose exactly ONE session: the one chosen
     in the installer, seeded in /var/lib/sddm/state.conf.
   * Do NOT switch the session to plain Hyprland. The intended command is
-    `gothangelsos-session`, which starts Hyprland with ~/.config/hypr/hyprland.lua and loads the GothAngelsOS
+    `divinityos-session`, which starts Hyprland with ~/.config/hypr/hyprland.lua and loads the DivinityOS
     mono rice. Only reword misleading docs.
   * Keybinds: Super+Q kitty, Super+Shift+Return foot, Super+C close,
-    Super+D / Super+R gothangelsos-menu, Super+M gothangelsos-music --toggle,
+    Super+D / Super+R divinityos-menu, Super+M divinityos-music --toggle,
     Super+Escape hyprlock, Super+scroll workspaces 1-5,
-    Super+Shift+Escape exit, Super+Shift+S gothangelsos-shot region,
+    Super+Shift+Escape exit, Super+Shift+S divinityos-shot region,
     Super+Ctrl+S move window to special.
   * Mono waybar: no network or battery module; the cpu, memory and pulseaudio
     pills (and their aliases) are removed. The far-right ⏻ custom/power pill
     opens wlogout. Right cluster is
     ▧ waypaper, clock, tray, ▾ performance, ⏻ power. Music and performance are
-    the gothangelsos-music / gothangelsos-stats dropdowns, toggled from the mpris pill and ▾.
+    the divinityos-music / divinityos-stats dropdowns, toggled from the mpris pill and ▾.
   * Pointer: accel_profile = flat, force_no_accel = true.
   * Kitty owns terminal alpha in BOTH configs (background_opacity 0.82,
     dynamic_background_opacity no, background_blur 24, bold/italic `auto`);
     Hyprland kitty rule is opacity = "1.0 1.0" to avoid multiplied alpha.
   * Installer progress must stay monotonic; completed stages show 100%.
-  * gothangelsos-rice prunes stale hyprland.conf / gothangelsos-colors.conf manifest entries.
+  * divinityos-rice prunes stale hyprland.conf / divinityos-colors.conf manifest entries.
 
 --------------------------------------------------------------------------------
 8. USER-FACING UPDATE COMMAND (for reference)
 --------------------------------------------------------------------------------
-  sudo gothangelsos-update                 # full update
-  sudo gothangelsos-update --check         # dry run
-  sudo gothangelsos-update --yes           # non-interactive config merges
-  sudo gothangelsos-update --no-sync       # skip repo + overlay refresh (offline)
-  sudo gothangelsos-update --no-kernel     # skip the kernel step
-  sudo gothangelsos-update --no-flatpak / --no-depclean / --quiet
+  sudo divinityos-update                 # full update
+  sudo divinityos-update --check         # dry run
+  sudo divinityos-update --yes           # non-interactive config merges
+  sudo divinityos-update --no-sync       # skip repo + overlay refresh (offline)
+  sudo divinityos-update --no-kernel     # skip the kernel step
+  sudo divinityos-update --no-flatpak / --no-depclean / --quiet
 
-  Log: /var/log/gothangelsos-update.log
+  Log: /var/log/divinityos-update.log
 ================================================================================

@@ -1,5 +1,5 @@
-# GothAngelsOS desktop set — Hyprland/Wayland, black-transparent rice.
-# Display manager. SDDM is the shipped greeter (see gothangelsos-desktop RDEPEND);
+# DivinityOS desktop set — Hyprland/Wayland, black-transparent rice.
+# Display manager. SDDM is the shipped greeter (see divinityos-desktop RDEPEND);
 # listing it here means a fresh chroot gets it even though the meta package
 # itself is only pulled on demand.
 gui-apps/sddm
