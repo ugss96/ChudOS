@@ -83,6 +83,11 @@ awk -F'\t' '!seen[$1]++' "$map" >"$work/unique"
 # exactly one desktop id, even when two vendors ship the same Name.
 awk -F'\t' 'NR==FNR{count[$2]++;next}{display=$2;if(count[$2]>1)display=display " [" $1 "]"; print display "\t" $1}' "$work/unique" "$work/unique" | LC_ALL=C sort -t"$(printf '\t')" -k1,1 -u >"$work/menu"
 
+# Toggle: pressing the keybind/button again closes the menu.
+if pgrep -x wofi >/dev/null 2>&1; then
+  pkill -x wofi
+  exit 0
+fi
 choice=$(cut -f1 "$work/menu" | wofi --dmenu --prompt "⛧ Applications") || exit 0
 [ -n "$choice" ] || exit 0
 

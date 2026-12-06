@@ -47,12 +47,16 @@ def apply_state(st):
         for k in ["margin-top","margin-left","margin-right","margin-bottom"]:
             rep(k, "0")
     else:
-        m = "8" if pos in ("top","bottom") else "0"
-        side = "10" if pos in ("top","bottom") else "8"
-        rep("margin-top", side if pos=="top" else ("0" if pos=="bottom" else "8"))
-        rep("margin-bottom", side if pos=="bottom" else "0")
-        rep("margin-left", side if pos in ("top","bottom") else ("8" if pos=="left" else "0"))
-        rep("margin-right", side if pos in ("top","bottom") else ("8" if pos=="right" else "0"))
+        if pos in ("top","bottom"):
+            rep("margin-top", "8" if pos=="top" else "0")
+            rep("margin-bottom", "8" if pos=="bottom" else "0")
+            rep("margin-left", "10")
+            rep("margin-right", "10")
+        else:
+            rep("margin-top", "8")
+            rep("margin-bottom", "8")
+            rep("margin-left", "8" if pos=="left" else "0")
+            rep("margin-right", "8" if pos=="right" else "0")
     # width/height hints for vertical bars
     if pos in ("left","right"):
         rep("width", "44")

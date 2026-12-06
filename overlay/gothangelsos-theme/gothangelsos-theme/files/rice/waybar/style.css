@@ -31,10 +31,13 @@ window#waybar {
 
 /* Monolith-style bar: one cohesive translucent bar with modules inside. */
 window#waybar > box {
-    background: @surface;
-    border: 1px solid @border;
+    background: alpha(@base, 0.88);
+    border-bottom: 1px solid @border;
+    border-top: none;
+    border-left: none;
+    border-right: none;
     border-radius: 0;
-    padding: 2px 8px;
+    padding: 2px 10px;
     margin: 0;
 }
 
@@ -133,8 +136,9 @@ tooltip label {
 /* ── actions / launcher ─────────────────────────────────────────────────── */
 #custom-actions {
     color: @accent;
-    font-size: 15px;
-    padding: 0 12px;
+    font-size: 14px;
+    padding: 0 12px 0 8px;
+    margin-left: 2px;
 }
 
 #custom-actions:hover {
@@ -195,6 +199,7 @@ tooltip label {
 #clock {
     color: @accent;
     padding: 0 12px;
+    font-weight: bold;
 }
 
 #tray {
@@ -219,7 +224,12 @@ tooltip label {
 #mpris:hover,
 #pulseaudio:hover,
 #network:hover,
-#clock:hover {
+#clock:hover,
+#idle_inhibitor:hover {
+    color: @accent;
+    background: rgba(232, 232, 232, 0.06);
+    border-color: transparent;
+}
     color: @accent;
     border-color: @border-hover;
 }

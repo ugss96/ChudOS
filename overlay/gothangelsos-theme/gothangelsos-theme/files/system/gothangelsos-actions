@@ -3,6 +3,12 @@
 set -u
 command -v wofi >/dev/null 2>&1 || exit 0
 
+# Toggle: pressing the button/keybind again closes the menu.
+if pgrep -x wofi >/dev/null 2>&1; then
+  pkill -x wofi
+  exit 0
+fi
+
 choice=$(printf '%s\n' \
 	"Screenshot region" \
 	"Screenshot window" \
@@ -12,6 +18,7 @@ choice=$(printf '%s\n' \
 	"Audio settings" \
 	"Network settings" \
 	"Bluetooth" \
+	"Bar settings (position/edge)" \
 	"Keybinds / help" \
 	"Toggle panel" \
 	"Reload rice" \

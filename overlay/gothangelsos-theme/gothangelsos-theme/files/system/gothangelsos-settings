@@ -29,6 +29,7 @@ if command -v wofi >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
 		"Audio (pavucontrol)" \
 		"Network (nm-connection-editor)" \
 		"Wallpaper (waypaper)" \
+		"Bar settings (position/edge)" \
 		"Bluetooth (blueman-manager)" \
 		"Quick actions" \
 		"Keybinds / help" \
@@ -42,6 +43,7 @@ if command -v wofi >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
 		"Audio (pavucontrol)") exec pavucontrol ;;
 		"Network (nm-connection-editor)") exec nm-connection-editor ;;
 		"Wallpaper (waypaper)") exec waypaper ;;
+		"Bar settings (position/edge)") exec gothangelsos-bar-settings ;;
 		"Bluetooth (blueman-manager)") exec blueman-manager ;;
 		"Quick actions") exec gothangelsos-actions ;;
 		"Keybinds / help") exec gothangelsos-cheatsheet ;;
