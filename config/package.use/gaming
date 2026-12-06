@@ -1,4 +1,4 @@
-# WebOS gaming per-package USE.
+# GothAngelsOS gaming per-package USE.
 
 # Steam and friends need multilib and a lot of 32-bit libs.
 games-util/steam-launcher steamruntime
@@ -22,7 +22,7 @@ games-util/mangohud X wayland
 # NVIDIA users: comment out VIDEO_CARDS="nvidia" in make.conf if not needed.
 x11-drivers/nvidia-drivers tools
 
-# Plasma 6.31+ needs these USE flags. Without them webos-update reports
+# Plasma 6.31+ needs these USE flags. Without them gothangelsos-update reports
 # dependency conflicts on qtbase, qt5compat, kconfig and libdrm.
 dev-qt/qtbase libproxy
 dev-qt/qt5compat qml

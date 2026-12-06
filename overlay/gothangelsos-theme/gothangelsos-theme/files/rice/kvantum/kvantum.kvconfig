@@ -1,0 +1,6 @@
+[General]
+# GothAngelsOS Qt theme: greyscale Ashen glass.
+# The active theme lives in ./GothAngelsOSDark/, installed from the rice tree.
+# Older versions put opacity/colour hints here, but Kvantum ignores them:
+# only the active theme's own .kvconfig/.svg control rendering.
+theme=GothAngelsOSDark

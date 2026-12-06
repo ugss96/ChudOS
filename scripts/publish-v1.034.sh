@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish WebOS v1.034 to GitHub only after the release build is confirmed good.
+# Publish GothAngelsOS v1.034 to GitHub only after the release build is confirmed good.
 # Safe to run repeatedly: exits quietly while the build is still running, on
 # any failed verification, or once the release has been created.
 set -uo pipefail
@@ -8,13 +8,13 @@ export HOME=/home/brah
 export PATH="/home/brah/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
 VER=1.034
-NAME="webos-${VER}-Ashen-amd64.iso"
-REPO=/home/brah/WebOS
+NAME="gothangelsos-${VER}-Ashen-amd64.iso"
+REPO=/home/brah/GothAngelsOS
 BUILD="${REPO}/build"
 WORK="/home/brah/release-${VER}"
-LOG="/home/brah/webos-release-${VER}.log"
-MARK="/home/brah/webos-published-${VER}"
-PUBLISH_LOG="/home/brah/webos-publish-${VER}.log"
+LOG="/home/brah/gothangelsos-release-${VER}.log"
+MARK="/home/brah/gothangelsos-published-${VER}"
+PUBLISH_LOG="/home/brah/gothangelsos-publish-${VER}.log"
 
 exec >>"${PUBLISH_LOG}" 2>&1
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
@@ -57,30 +57,30 @@ if ! ( cd "${WORK}" && sha256sum -c SHA256SUMS.txt ) >/dev/null 2>&1; then
 	exit 0
 fi
 
-verify_dir="$(mktemp -d /tmp/opencode/webos-publish.XXXXXX)"
+verify_dir="$(mktemp -d /tmp/opencode/gothangelsos-publish.XXXXXX)"
 trap 'rm -rf "${verify_dir}"' EXIT
 if ! xorriso -osirrox on -indev "${BUILD}/${NAME}" \
-	-extract /webos/version "${verify_dir}/version" >/dev/null 2>&1; then
-	log "cannot read /webos/version from ISO; not publishing"
+	-extract /gothangelsos/version "${verify_dir}/version" >/dev/null 2>&1; then
+	log "cannot read /gothangelsos/version from ISO; not publishing"
 	exit 0
 fi
-if ! grep -qF 'WEBOS_VERSION=1.034-Ashen' "${verify_dir}/version"; then
+if ! grep -qF 'GOTHANGELOSOS_VERSION=1.034-Ashen' "${verify_dir}/version"; then
 	log "ISO has the wrong version stamp; not publishing"
 	exit 0
 fi
-if ! grep -qF 'WEBOS_KERNEL=6.12.119-webos' "${verify_dir}/version"; then
+if ! grep -qF 'GOTHANGELOSOS_KERNEL=6.12.119-gothangelsos' "${verify_dir}/version"; then
 	log "ISO has the wrong kernel stamp; not publishing"
 	exit 0
 fi
 
-if gh release view "v${VER}" --repo ugss96/WebOS >/dev/null 2>&1; then
+if gh release view "v${VER}" --repo ugss96/GothAngelsOS >/dev/null 2>&1; then
 	log "release v${VER} already exists; nothing to do"
 	touch "${MARK}"
 	exit 0
 fi
 
 if ! git -C "${REPO}" rev-parse -q --verify "refs/tags/v${VER}" >/dev/null; then
-	git -C "${REPO}" tag -a "v${VER}" -m "WebOS ${VER} \"Ashen\"" || {
+	git -C "${REPO}" tag -a "v${VER}" -m "GothAngelsOS ${VER} \"Ashen\"" || {
 		log "could not create tag v${VER}"; exit 0; }
 fi
 git -C "${REPO}" push origin "v${VER}" >/dev/null 2>&1 || {
@@ -89,14 +89,14 @@ git -C "${REPO}" push origin "v${VER}" >/dev/null 2>&1 || {
 log "publishing v${VER} with ${#parts[@]} ISO parts"
 cd "${WORK}"
 if gh release create "v${VER}" \
-	--repo ugss96/WebOS \
+	--repo ugss96/GothAngelsOS \
 	--verify-tag \
 	--latest \
-	--title "WebOS ${VER} \"Ashen\"" \
+	--title "GothAngelsOS ${VER} \"Ashen\"" \
 	--notes-file "${REPO}/docs/releases/v${VER}.md" \
 	README.txt SHA256SUMS.txt "${NAME}.b2" "${NAME}".part-*; then
 	touch "${MARK}"
-	log "PUBLISHED https://github.com/ugss96/WebOS/releases/tag/v${VER}"
+	log "PUBLISHED https://github.com/ugss96/GothAngelsOS/releases/tag/v${VER}"
 else
 	log "gh release create failed; will retry on the next check"
 fi

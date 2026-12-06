@@ -1,16 +1,16 @@
 [package]
-name = "webos-installer"
+name = "gothangelsos-installer"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.75"
-description = "WebOS installer — a black, mouse- and keyboard-driven install wizard"
+description = "GothAngelsOS installer — a black, mouse- and keyboard-driven install wizard"
 license = "MIT"
-authors = ["The WebOS Project <ugss96@users.noreply.github.com>"]
-repository = "https://github.com/ugss96/WebOS"
+authors = ["The GothAngelsOS Project <ugss96@users.noreply.github.com>"]
+repository = "https://github.com/ugss96/GothAngelsOS"
 readme = "README.md"
 
 [[bin]]
-name = "webos-installer"
+name = "gothangelsos-installer"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,4 +1,4 @@
-# WebOS global per-package USE tuning.
+# GothAngelsOS global per-package USE tuning.
 
 # --- init / session ---------------------------------------------------------
 sys-auth/elogind pam policykit -acl

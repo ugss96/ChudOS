@@ -1,6 +1,0 @@
-[General]
-Name=WebOS
-LogoPath=/usr/share/webos/logo.svg
-Website=https://github.com/ugss96/WebOS
-Version=1.034 "Ashen"
-Variant=Hyprland / KDE Plasma

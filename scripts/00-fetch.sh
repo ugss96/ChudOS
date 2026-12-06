@@ -2,11 +2,11 @@
 # Stage 00 — fetch everything the build needs: stage3, portage snapshot,
 # kernel patchset, and the Gentoo binhost index (optional).
 set -Eeuo pipefail
-WEBOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export WEBOS_ROOT
-source "${WEBOS_ROOT}/scripts/lib/common.sh"
+GOTHANGELOSOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export GOTHANGELOSOS_ROOT
+source "${GOTHANGELOSOS_ROOT}/scripts/lib/common.sh"
 
-step "fetch: WebOS ${WEBOS_VERSION_FULL} (${WEBOS_ARCH}/${WEBOS_STAGE3_VARIANT})"
+step "fetch: GothAngelsOS ${GOTHANGELOSOS_VERSION_FULL} (${GOTHANGELOSOS_ARCH}/${GOTHANGELOSOS_STAGE3_VARIANT})"
 require_cmd curl tar sha256sum
 mkdir -p "${DL_DIR}"
 
@@ -44,13 +44,13 @@ else
 fi
 
 # ------------------------------------------------------- kernel patchset -----
-step "fetch: kernel patchset (series ${WEBOS_KERNEL_SERIES})"
-bash "${WEBOS_ROOT}/kernel/fetch-patches.sh" --out "${CACHE_DIR}/kernel-patches"
+step "fetch: kernel patchset (series ${GOTHANGELOSOS_KERNEL_SERIES})"
+bash "${GOTHANGELOSOS_ROOT}/kernel/fetch-patches.sh" --out "${CACHE_DIR}/kernel-patches"
 
 # --------------------------------------------------- third-party overlays ----
 step "fetch: third-party ebuild overlays"
 if have git; then
-	for entry in "${WEBOS_OVERLAYS[@]}"; do
+	for entry in "${GOTHANGELOSOS_OVERLAYS[@]}"; do
 		clone_overlay "${entry%%|*}" "${CACHE_DIR}/repos/${entry%%|*}"
 	done
 else
@@ -60,7 +60,7 @@ fi
 # ------------------------------------------------------ installer vendor -----
 step "fetch: vendoring the installer crate"
 if have cargo; then
-	bash "${WEBOS_ROOT}/installer/vendor.sh" || die "cargo vendor failed"
+	bash "${GOTHANGELOSOS_ROOT}/installer/vendor.sh" || die "cargo vendor failed"
 else
 	warn "cargo not found — the installer cannot be built offline"
 	warn "install dev-lang/rust (or rust-bin) and re-run ./build.sh fetch"

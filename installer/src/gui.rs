@@ -184,7 +184,7 @@ impl InstallerGui {
 
     fn header(&self, ui: &mut Ui) {
         let app = self.app().borrow();
-        let title = format!("WebOS Installer  ·  {}", app.step.title());
+        let title = format!("GothAngelsOS Installer  ·  {}", app.step.title());
         ui.label(
             egui::RichText::new(title)
                 .color(theme::E_TEXT)
@@ -356,7 +356,7 @@ impl InstallerGui {
         ui.add_space(8.0);
         ui.label(
             egui::RichText::new(
-                "This will erase the disk you choose and install WebOS on it.",
+                "This will erase the disk you choose and install GothAngelsOS on it.",
             )
             .color(theme::E_WARN),
         );
@@ -918,7 +918,7 @@ impl InstallerGui {
             );
             ui.add_space(8.0);
             ui.label(
-                egui::RichText::new("Reboot, remove the installation medium, and enjoy WebOS.")
+                egui::RichText::new("Reboot, remove the installation medium, and enjoy GothAngelsOS.")
                     .color(theme::E_TEXT),
             );
         } else {
@@ -937,7 +937,7 @@ impl InstallerGui {
                 );
             }
             ui.label(
-                egui::RichText::new("The log was written to /var/log/webos-install.log.")
+                egui::RichText::new("The log was written to /var/log/gothangelsos-install.log.")
                     .color(theme::E_TEXT_DIM),
             );
         }
@@ -960,13 +960,13 @@ pub fn run_gui(app: App) -> anyhow::Result<App> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("WebOS Installer")
+            .with_title("GothAngelsOS Installer")
             .with_fullscreen(true),
         ..Default::default()
     };
 
     let creator: eframe::AppCreator = Box::new(move |_cc| Ok(Box::new(gui)));
-    eframe::run_native("WebOS Installer", options, creator)
+    eframe::run_native("GothAngelsOS Installer", options, creator)
         .map_err(|e| anyhow::anyhow!("GUI failed to start: {e}"))?;
 
     let app = Rc::try_unwrap(app_rc)

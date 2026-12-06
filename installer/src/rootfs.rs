@@ -1,11 +1,11 @@
 //! Where does the system we are about to install actually live?
 //!
-//! On a WebOS live medium the answer is a squashfs mounted by dracut's
+//! On a GothAngelsOS live medium the answer is a squashfs mounted by dracut's
 //! `dmsquash-live` module. In CI, and for `--check`, it can also be a
-//! directory or a tarball that someone pointed us at with WEBOS_ROOTFS.
+//! directory or a tarball that someone pointed us at with GOTHANGELOSOS_ROOTFS.
 //!
 //! The installer never assumes: it looks in a fixed list of places, verifies
-//! that what it found is really a WebOS root, and says so out loud.
+//! that what it found is really a GothAngelsOS root, and says so out loud.
 
 use std::path::{Path, PathBuf};
 
@@ -33,22 +33,22 @@ const DIR_CANDIDATES: &[&str] = &[
     "/run/initramfs/live",
     "/run/initramfs/live/LiveOS",
     "/run/rootfs",
-    "/run/webos/rootfs",
+    "/run/gothangelsos/rootfs",
     "/mnt/live",
     "/live",
 ];
 
 /// Tarballs that may hold a root filesystem, most likely first.
 const TARBALL_CANDIDATES: &[&str] = &[
-    "/run/initramfs/live/webos/rootfs.tar.zst",
+    "/run/initramfs/live/gothangelsos/rootfs.tar.zst",
     "/run/initramfs/live/rootfs.tar.zst",
-    "/run/webos/rootfs.tar.zst",
-    "/opt/webos/rootfs.tar.zst",
+    "/run/gothangelsos/rootfs.tar.zst",
+    "/opt/gothangelsos/rootfs.tar.zst",
 ];
 
 pub fn locate() -> Result<Source> {
     // An explicit override always wins.
-    if let Some(p) = std::env::var_os("WEBOS_ROOTFS") {
+    if let Some(p) = std::env::var_os("GOTHANGELOSOS_ROOTFS") {
         let path = PathBuf::from(p);
         if path.is_dir() {
             return Ok(Source::Dir(path));
@@ -56,12 +56,12 @@ pub fn locate() -> Result<Source> {
         if path.is_file() {
             return Ok(Source::Tarball(path));
         }
-        bail!("WEBOS_ROOTFS points at {} which does not exist", path.display());
+        bail!("GOTHANGELOSOS_ROOTFS points at {} which does not exist", path.display());
     }
 
     for cand in DIR_CANDIDATES {
         let path = Path::new(cand);
-        if is_webos_root(path) {
+        if is_gothangelsos_root(path) {
             return Ok(Source::Dir(path.to_path_buf()));
         }
     }
@@ -76,21 +76,21 @@ pub fn locate() -> Result<Source> {
     // Last resort: a squashfs sitting on the live medium that dracut did not
     // auto-mount. We cannot mount it here (that is the caller's job), so just
     // report it clearly.
-    for cand in ["/run/initramfs/live/live/webos.squashfs", "/live/webos.squashfs"] {
+    for cand in ["/run/initramfs/live/live/gothangelsos.squashfs", "/live/gothangelsos.squashfs"] {
         if Path::new(cand).is_file() {
             bail!(
                 "found the live image at {cand} but it is not mounted.\n\
                  Boot the live medium normally (the installer expects it at \
-                 /run/initramfs/live), or mount it yourself and set WEBOS_ROOTFS."
+                 /run/initramfs/live), or mount it yourself and set GOTHANGELOSOS_ROOTFS."
             );
         }
     }
 
-    bail!("could not find a WebOS root filesystem to install from")
+    bail!("could not find a GothAngelsOS root filesystem to install from")
 }
 
-/// Is this directory plausibly a WebOS/WebOS root?
-pub fn is_webos_root(path: &Path) -> bool { // keep name for compatibility
+/// Is this directory plausibly a GothAngelsOS/GothAngelsOS root?
+pub fn is_gothangelsos_root(path: &Path) -> bool { // keep name for compatibility
     if !path.is_dir() {
         return false;
     }
@@ -98,19 +98,19 @@ pub fn is_webos_root(path: &Path) -> bool { // keep name for compatibility
     if !path.join("etc").is_dir() || !path.join("usr").is_dir() {
         return false;
     }
-    // And, on WebOS/WebOS, this one.
-    if path.join("etc/webos-release").is_file() || path.join("etc/webos-release").is_file() {
+    // And, on GothAngelsOS/GothAngelsOS, this one.
+    if path.join("etc/gothangelsos-release").is_file() || path.join("etc/gothangelsos-release").is_file() {
         return true;
     }
     // Fall back to any os-release that mentions us.
     let os_release = path.join("etc/os-release");
     if let Ok(text) = std::fs::read_to_string(&os_release) {
-        if text.contains("ID=webos") || text.contains("ID=webos") || text.contains("WebOS") || text.contains("WebOS") {
+        if text.contains("ID=gothangelsos") || text.contains("ID=gothangelsos") || text.contains("GothAngelsOS") || text.contains("GothAngelsOS") {
             return true;
         }
     }
     // A Gentoo root with our overlay and our kernel is good enough for CI.
-    path.join("usr/local/portage/webos").is_dir()
+    path.join("usr/local/portage/gothangelsos").is_dir()
 }
 
 /// One-line description for the preflight output.
@@ -128,12 +128,12 @@ pub fn describe() -> String {
 /// Mount the squashfs image from the live medium at `mountpoint`, if needed.
 pub fn ensure_mounted(mountpoint: &str) -> Result<()> {
     let mp = Path::new(mountpoint);
-    if is_webos_root(mp) {
+    if is_gothangelsos_root(mp) {
         return Ok(());
     }
     std::fs::create_dir_all(mp).context("creating live mountpoint")?;
 
-    for image in ["/run/initramfs/live/live/webos.squashfs", "/live/webos.squashfs"] {
+    for image in ["/run/initramfs/live/live/gothangelsos.squashfs", "/live/gothangelsos.squashfs"] {
         if Path::new(image).is_file() {
             let status = std::process::Command::new("mount")
                 .args(["-t", "squashfs", "-o", "loop,ro", image, mountpoint])

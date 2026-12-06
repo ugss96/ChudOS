@@ -1,0 +1,514 @@
+#!/usr/bin/env bash
+# gothangelsos-update — one-command GothAngelsOS system updater.
+#
+# The Portage equivalent of `pacman -Syu` / `cachy-update`:
+# sync repos, rebuild @world with USE changes, clean orphans, fold in config
+# file updates, update the GothAngelsOS kernel + GRUB config, update Flatpaks,
+# re-apply the rice and tell you whether a reboot is needed.
+#
+# Binaries are preferred by default through Portage's --getbinpkg (strict USE
+# matching, source fallback). The pinned x86-64-v3 binhost is unchanged.
+#
+# Usage:
+#   gothangelsos-update                 update everything (binary-first, strict USE)
+#   gothangelsos-update --check         show what would be updated, change nothing
+#   gothangelsos-update --fast          accept more stock binpkgs with --binpkg-changed-deps=n;
+#                                USE flags are still strictly matched
+#   gothangelsos-update --fast-binpkg   alias for --fast
+#   gothangelsos-update --strict-use    require exact USE and dependency matches
+#                                (--binpkg-respect-use=y --binpkg-changed-deps=y)
+#   gothangelsos-update --respect-use   alias for --strict-use
+#   gothangelsos-update --buildpkg      cache any source builds as local binpkgs
+#   gothangelsos-update --no-compile    abort up front if any source build is needed
+#   gothangelsos-update --yes           do not prompt for config-file merges
+#   gothangelsos-update --no-sync       skip `emerge --sync`
+#   gothangelsos-update --no-flatpak    skip `flatpak update`
+#   gothangelsos-update --no-depclean   skip `emerge --depclean`
+#   gothangelsos-update --no-kernel     skip the kernel/bootloader step
+#   gothangelsos-update --quiet         only warnings and the summary
+set -uo pipefail
+
+VERSION="1.034"
+LOG="/var/log/gothangelsos-update.log"
+STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+CHECK=0
+ASSUME_YES=0
+DO_SYNC=1
+DO_FLATPAK=1
+DO_DEPCLEAN=1
+DO_KERNEL=1
+QUIET=0
+FAST=0
+STRICT_USE=0
+BUILD_PKG=0
+NO_COMPILE=0
+FAST_MODE=0
+FAILED=0
+
+# Shared @world flags. Binary-first behaviour comes from --getbinpkg in
+# /etc/portage/make.conf; we never swap it for a binary-only mode because that
+# would reinstall hundreds of packages.
+WORLD_BASE=(--verbose --update --deep --newuse --backtrack=100 --autounmask-backtrack=y)
+EMERGE_EXTRA=()
+
+# ---------------------------------------------------------------- helpers ---
+say()  { [ "$QUIET" -eq 1 ] || printf '\n\033[97m==>\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '\033[93m  ! \033[0m%s\n' "$*"; }
+ok()   { printf '\033[92m  ok\033[0m %s\n' "$*"; }
+die()  { printf '\033[91m  xx\033[0m %s\n' "$*"; exit 1; }
+
+usage() {
+	awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
+	exit 0
+}
+
+# Record a failure but keep going: one broken package should not stop the rest.
+step_fail() { FAILED=$((FAILED + 1)); warn "$*"; }
+
+need_root() {
+	[ "$(id -u)" -eq 0 ] || die "gothangelsos-update must run as root (try: sudo gothangelsos-update)"
+}
+
+# Flatpaks can be installed system-wide and in the invoking user's private
+# store. Running under sudo otherwise only touches the system store, so the
+# Waybar badge (which counts the user store) never clears. Route user-store
+# commands back to SUDO_USER with the right runtime/session environment.
+flatpak_user_env() {
+	local user="${SUDO_USER:-}"
+	[ -n "$user" ] && [ "$user" != root ] || return 0
+	id -u "$user" >/dev/null 2>&1 || return 0
+	local uid runtime
+	uid="$(id -u "$user")"
+	runtime="/run/user/${uid}"
+	local -a env_args=(XDG_RUNTIME_DIR="$runtime")
+	if [ -S "$runtime/bus" ]; then
+		env_args+=("DBUS_SESSION_BUS_ADDRESS=unix:path=${runtime}/bus")
+	fi
+	if command -v runuser >/dev/null 2>&1; then
+		runuser -u "$user" -- env "${env_args[@]}" flatpak "$@"
+	else
+		su -s /bin/bash -c "env ${env_args[*]} flatpak $*" "$user"
+	fi
+}
+
+# Resolve the binary-acceptance flags once so the dry run and every apply step
+# make exactly the same choices.
+build_emerge_extra() {
+	EMERGE_EXTRA=()
+	FAST_MODE=0
+	if [ "$STRICT_USE" -eq 1 ]; then
+		# Explicit exact matching: reject both USE-mismatched and
+		# dependency-mismatched binpkgs. This wins if --fast was also given.
+		EMERGE_EXTRA+=(--binpkg-respect-use=y --binpkg-changed-deps=y)
+	elif [ "$FAST" -eq 1 ]; then
+		# Faster path: accept stock binpkgs whose dependencies changed, but
+		# still require an exact USE match. USE checking is never relaxed.
+		EMERGE_EXTRA+=(--binpkg-changed-deps=n --binpkg-respect-use=y)
+		FAST_MODE=1
+	fi
+	if [ "$BUILD_PKG" -eq 1 ]; then
+		EMERGE_EXTRA+=(--buildpkg)
+	fi
+}
+
+# Out-of-tree modules (NVIDIA) must be rebuilt against the new kernel before
+# dracut runs. The sources ebuild drops .config/Module.symvers from the stable
+# /usr/src/linux-${series} tree, and older kernels could leave a dangling
+# /lib/modules/${release}/build link. Restore both from the installed kernel
+# artifacts so module builds resolve symbols for the release being booted.
+prepare_kernel_build_tree() {
+	local release="$1" series kdir buildlog
+	series="$(printf '%s' "$release" | cut -d. -f1,2)"
+	kdir="/usr/src/linux-${series}"
+	[ -f "$kdir/Makefile" ] || return 1
+
+	cp "/boot/config-${release}" "$kdir/.config" || return 1
+
+	# GCC 16 promotes new diagnostics to errors; keep the kernel's own C11
+	# compatibility flags in the two 6.12 subtrees that reset KBUILD_CFLAGS.
+	grep -qF 'KBUILD_CFLAGS += -std=gnu11 -Wno-unterminated-string-initialization' \
+		"$kdir/arch/x86/boot/compressed/Makefile" ||
+		sed -i '/^KBUILD_CFLAGS += -std=gnu11$/ s/$/ -Wno-unterminated-string-initialization/' \
+			"$kdir/arch/x86/boot/compressed/Makefile" || return 1
+	grep -qF 'KBUILD_CFLAGS += -std=gnu11 -Wno-unterminated-string-initialization' \
+		"$kdir/drivers/firmware/efi/libstub/Makefile" ||
+		printf '\nKBUILD_CFLAGS += -std=gnu11 -Wno-unterminated-string-initialization\n' \
+			>> "$kdir/drivers/firmware/efi/libstub/Makefile" || return 1
+
+	buildlog="$(mktemp)" || return 1
+	if ! make -C "$kdir" -j"$(nproc)" \
+		KCFLAGS="-Wno-unterminated-string-initialization -Wno-error=unterminated-string-initialization" \
+		olddefconfig modules >"$buildlog" 2>&1; then
+		tail -40 "$buildlog" || true
+		rm -f "$buildlog"
+		return 1
+	fi
+	rm -f "$buildlog"
+
+	rm -f "/lib/modules/${release}/build"
+	ln -s "$kdir" "/lib/modules/${release}/build" || return 1
+	return 0
+}
+
+# Dry run shared by --check and the --no-compile pre-flight. --getbinpkg is
+# explicit: it is the default binary-first mechanism, with strict USE matching
+# and a source fallback. No binary-only mode is used here.
+pretend_plan() {
+	emerge --pretend --getbinpkg "${WORLD_BASE[@]}" "${EMERGE_EXTRA[@]}" @world >"$1" 2>&1
+}
+
+# Count real binpkg vs source entries from emerge output so reported numbers
+# and completion messages stay honest.
+count_plan() {
+	BIN_N=$(grep -cE '^[[:space:]]*\[binary' "$1" 2>/dev/null || true)
+	SRC_N=$(grep -cE '^[[:space:]]*\[ebuild' "$1" 2>/dev/null || true)
+	[ -n "$BIN_N" ] || BIN_N=0
+	[ -n "$SRC_N" ] || SRC_N=0
+}
+
+# The GothAngelsOS overlay is installed as a plain local repo (auto-sync = no), so
+# `emerge --sync` never refreshes it. New ebuilds — including kernel security
+# revisions — are published in the GitHub repo. Fetch the overlay directory
+# from main and swap it in before resolving updates. A failed/offline fetch
+# keeps the existing local copy and only produces a warning.
+OVERLAY_URL="https://github.com/ugss96/GothAngelsOS/archive/refs/heads/main.tar.gz"
+sync_gothangelsos_overlay() {
+	local tmp ov
+	tmp="$(mktemp -d)" || return 1
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL --max-time 120 "$OVERLAY_URL" -o "$tmp/src.tar.gz" || { rm -rf "$tmp"; return 1; }
+	elif command -v wget >/dev/null 2>&1; then
+		wget -q -O "$tmp/src.tar.gz" "$OVERLAY_URL" || { rm -rf "$tmp"; return 1; }
+	else
+		rm -rf "$tmp"; return 1
+	fi
+	tar -xzf "$tmp/src.tar.gz" -C "$tmp" 2>/dev/null || { rm -rf "$tmp"; return 1; }
+	ov="$(find "$tmp" -type d -name overlay -print -quit 2>/dev/null)"
+	[ -n "$ov" ] && [ -f "$ov/profiles/categories" ] || { rm -rf "$tmp"; return 1; }
+
+	mkdir -p /var/lib/gothangelsos
+	rm -rf /var/lib/gothangelsos/overlay.bak /usr/local/portage/gothangelsos.new
+	cp -a "$ov" /usr/local/portage/gothangelsos.new || { rm -rf "$tmp"; return 1; }
+	if [ -d /usr/local/portage/gothangelsos ]; then
+		mv -f /usr/local/portage/gothangelsos /var/lib/gothangelsos/overlay.bak
+	fi
+	if ! mv -f /usr/local/portage/gothangelsos.new /usr/local/portage/gothangelsos; then
+		[ -d /var/lib/gothangelsos/overlay.bak ] && mv -f /var/lib/gothangelsos/overlay.bak /usr/local/portage/gothangelsos
+		rm -rf "$tmp"; return 1
+	fi
+	rm -rf /var/lib/gothangelsos/overlay.bak "$tmp"
+	return 0
+}
+
+# ------------------------------------------------------------------ args ----
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-c|--check)                  CHECK=1 ;;
+		-y|--yes)                    ASSUME_YES=1 ;;
+		-n|--no-sync)                DO_SYNC=0 ;;
+		--no-flatpak)                DO_FLATPAK=0 ;;
+		--no-depclean)               DO_DEPCLEAN=0 ;;
+		--no-kernel)                 DO_KERNEL=0 ;;
+		-q|--quiet)                  QUIET=1 ;;
+		--fast|--fast-binpkg)        FAST=1 ;;
+		--strict-use|--respect-use)  STRICT_USE=1 ;;
+		--buildpkg)                  BUILD_PKG=1 ;;
+		--no-compile)                NO_COMPILE=1 ;;
+		-h|--help)                   usage ;;
+		*)                           die "unknown option: $1 (try --help)" ;;
+	esac
+	shift
+done
+
+build_emerge_extra
+need_root
+
+if [ "$CHECK" -eq 1 ]; then
+	LOG=/dev/null
+else
+	# Everything below is captured, and still shown on the terminal.
+	exec > >(tee -a "$LOG") 2>&1
+	chmod 0644 "$LOG" 2>/dev/null || true
+fi
+
+say "GothAngelsOS update ($STAMP) — gothangelsos-update $VERSION"
+note "log: $LOG"
+
+if [ "$FAST_MODE" -eq 1 ]; then
+	warn "fast binpkg mode: stock Gentoo binpkgs are accepted with --binpkg-changed-deps=n"
+	warn "USE flags are still strictly matched (--binpkg-respect-use=y); check the plan before trusting it"
+fi
+if [ "$STRICT_USE" -eq 1 ]; then
+	note "exact binpkg matching: --binpkg-respect-use=y --binpkg-changed-deps=y"
+fi
+if [ "$BUILD_PKG" -eq 1 ]; then
+	note "source builds will be cached locally (--buildpkg)"
+fi
+
+# --no-compile: inspect the binary-first plan before any sync or apply step.
+# This is only a --pretend with --getbinpkg; nothing is installed here.
+if [ "$NO_COMPILE" -eq 1 ] && [ "$CHECK" -eq 0 ]; then
+	say "[0/8] Pre-flight: checking for required source builds (--no-compile)"
+	plan="$(mktemp)"
+	if pretend_plan "$plan"; then rc=0; else rc=$?; fi
+	count_plan "$plan"
+	cat "$plan"
+	if [ "$rc" -ne 0 ]; then
+		rm -f "$plan"
+		die "--no-compile: dependency calculation failed (rc=$rc); nothing was changed"
+	fi
+	if [ "$SRC_N" -gt 0 ]; then
+		warn "plan: ${BIN_N} binpkg(s), ${SRC_N} source build(s) required"
+		grep -E '^[[:space:]]*\[ebuild' "$plan" | sed 's/^/      /'
+		rm -f "$plan"
+		die "--no-compile: source builds are required; aborting before any changes"
+	fi
+	ok "plan: ${BIN_N} binpkg(s), 0 source build(s) — proceeding without compiling"
+	rm -f "$plan"
+fi
+
+# --------------------------------------------------------------- 1. sync ----
+if [ "$DO_SYNC" -eq 1 ] && [ "$CHECK" -eq 0 ]; then
+	say "[1/8] Syncing repositories"
+	if emerge --sync --quiet; then
+		ok "Gentoo repository up to date"
+	else
+		step_fail "emerge --sync failed (network or a stale mirror); continuing with the local tree"
+	fi
+	# Refresh the GothAngelsOS overlay too: this is where new kernel revisions and
+	# GothAngelsOS-only app ebuilds live. It is auto-sync=no, so emerge --sync alone
+	# never sees them.
+	if sync_gothangelsos_overlay; then
+		ok "GothAngelsOS overlay up to date (new ebuilds visible)"
+	else
+		step_fail "could not refresh the GothAngelsOS overlay — using the local copy"
+	fi
+else
+	say "[1/8] Sync skipped (GothAngelsOS overlay not refreshed)"
+fi
+
+# ---------------------------------------------------------- 2. world ----
+if [ "$CHECK" -eq 1 ]; then
+	say "[2/8] Pending updates (dry run)"
+	plan="$(mktemp)"
+	if pretend_plan "$plan"; then rc=0; else rc=$?; fi
+	cat "$plan"
+	count_plan "$plan"
+	rm -f "$plan"
+	[ "$rc" -eq 0 ] || step_fail "dependency calculation failed (rc=$rc)"
+	note "plan: ${BIN_N} binpkg(s), ${SRC_N} source build(s)"
+	if [ "$DO_KERNEL" -eq 1 ]; then
+		say "Kernel (updated separately from @world)"
+		emerge --pretend --update --newuse "${EMERGE_EXTRA[@]}" sys-kernel/gothangelsos-kernel 2>/dev/null | sed 's/^/      /' || true
+	fi
+	if [ "$DO_FLATPAK" -eq 1 ] && command -v flatpak >/dev/null 2>&1; then
+		say "Flatpaks (system + ${SUDO_USER:-user})"
+		{
+			flatpak remote-ls --updates 2>/dev/null || true
+			flatpak_user_env remote-ls --updates 2>/dev/null || true
+		} | sort -u | sed 's/^/      /'
+	fi
+	say "Summary"
+	note "run 'sudo gothangelsos-update' to apply"
+	[ "$FAILED" -eq 0 ] || exit 1
+	exit 0
+fi
+
+say "[2/8] Updating @world (prefers prebuilt binaries; falls back to source)"
+world_out="$(mktemp)"
+if emerge "${WORLD_BASE[@]}" --autounmask-write=y "${EMERGE_EXTRA[@]}" @world 2>&1 | tee "$world_out"; then
+	rc=0
+else
+	rc=$?
+fi
+count_plan "$world_out"
+rm -f "$world_out"
+if [ "$rc" -eq 0 ]; then
+	ok "world updated (${BIN_N} binpkg(s), ${SRC_N} source build(s))"
+else
+	step_fail "emerge @world reported an error — see $LOG"
+fi
+
+# Some packages were rebuilt in place; repair their dependants.
+if emerge --quiet "${EMERGE_EXTRA[@]}" @preserved-rebuild; then
+	ok "preserved rebuilds complete"
+else
+	step_fail "@preserved-rebuild reported an error"
+fi
+
+# ------------------------------------------------- 3. config file updates ---
+say "[3/8] Config file updates"
+pending="$(find /etc -name '._cfg????_*' -print 2>/dev/null | head -n 50)"
+if [ -z "$pending" ]; then
+	ok "no pending config changes"
+elif [ "$ASSUME_YES" -eq 1 ]; then
+	dispatch-conf --automerge=y >/dev/null 2>&1 || true
+	ok "config changes merged automatically (keep-new is default)"
+else
+	warn "config files need merging; run 'dispatch-conf' to review:"
+	printf '%s\n' "$pending" | sed 's/^/      /'
+fi
+
+# Vesktop was retired from the image in r45. Upgraded machines can still have
+# it merged, in world, or in a custom @desktop set from an older ISO. Leaving
+# the set entry makes @world reinstall it on every update and keeps the badge
+# showing a phantom update, so clean all three places before depclean.
+for pkg in net-im/vesktop-bin net-im/vesktop; do
+	if qlist -I "$pkg" >/dev/null 2>&1; then
+		say "Removing retired package: $pkg"
+		emerge --quiet --unmerge "$pkg" >/dev/null 2>&1 || step_fail "could not unmerge $pkg"
+	fi
+done
+if [ -f /var/lib/portage/world ]; then
+	sed -i -e '/^net-im\/vesktop-bin$/d' -e '/^net-im\/vesktop$/d' \
+		/var/lib/portage/world 2>/dev/null || true
+fi
+if [ -d /etc/portage/sets ]; then
+	sed -i -E '/^net-im\/vesktop(-bin)?$/d' /etc/portage/sets/* 2>/dev/null || true
+fi
+
+# ------------------------------------------------------------- 4. depclean --
+if [ "$DO_DEPCLEAN" -eq 1 ]; then
+	say "[4/8] Removing orphaned packages"
+	if emerge --quiet --depclean; then
+		ok "depclean complete"
+	else
+		step_fail "depclean reported an error"
+	fi
+else
+	say "[4/8] Depclean skipped"
+fi
+
+# ------------------------------------------------------------- 5. flatpak ---
+if [ "$DO_FLATPAK" -eq 1 ] && command -v flatpak >/dev/null 2>&1; then
+	say "[5/8] Updating Flatpaks (system + ${SUDO_USER:-user})"
+	if flatpak update -y --noninteractive >/dev/null 2>&1 &&
+		flatpak_user_env update --user -y --noninteractive >/dev/null 2>&1; then
+		ok "flatpaks up to date"
+	else
+		step_fail "flatpak update reported an error"
+	fi
+else
+	say "[5/8] Flatpak skipped"
+fi
+
+# ----------------------------------------------------------------- 6. rice --
+say "[6/8] Re-applying the Deep Black rice"
+if command -v gothangelsos-rice >/dev/null 2>&1; then
+	if gothangelsos-rice --system >/dev/null 2>&1; then
+		ok "rice intact"
+	else
+		step_fail "gothangelsos-rice --system reported an error"
+	fi
+else
+	note "gothangelsos-rice not installed; skipped"
+fi
+
+# -------------------------------------------------------- 7. kernel/boot ----
+if [ "$DO_KERNEL" -eq 1 ]; then
+	say "[7/8] GothAngelsOS kernel and bootloader"
+	# sys-kernel/gothangelsos-kernel is emerged explicitly by the image build, not
+	# recorded in @world, so an @world update alone would never fetch a new
+	# kernel. Do it here, then refresh GRUB if a newer image landed in /boot.
+	if emerge --quiet --update --newuse "${EMERGE_EXTRA[@]}" sys-kernel/gothangelsos-kernel >/dev/null 2>&1; then
+		ok "GothAngelsOS kernel package up to date"
+	else
+		step_fail "sys-kernel/gothangelsos-kernel update failed — see $LOG"
+	fi
+
+	running="$(uname -r)"
+	newest="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1)"
+	if [ -n "$newest" ] && [ "$newest" != "$running" ]; then
+		note "installed kernel: ${newest}, running: ${running}"
+		series="$(printf '%s' "$newest" | cut -d. -f1,2)"
+		kdir="/usr/src/linux-${series}"
+
+		if prepare_kernel_build_tree "$newest"; then
+			ok "kernel build tree prepared for ${newest}"
+		else
+			step_fail "could not prepare kernel build tree for ${newest}"
+		fi
+
+		if command -v qlist >/dev/null 2>&1 && \
+			qlist -Iq x11-drivers/nvidia-drivers >/dev/null 2>&1; then
+			# Never set SKIP_KERNEL_CHECK here: linux-info would skip
+			# get_version() and fall back to the *running* kernel's build
+			# tree instead of the new release.
+			if env KERNEL_DIR="$kdir" \
+				emerge -1 --usepkg=n --getbinpkg=n x11-drivers/nvidia-drivers; then
+				ok "NVIDIA modules rebuilt for ${newest}"
+			else
+				step_fail "NVIDIA module rebuild failed for ${newest} — see $LOG"
+			fi
+		else
+			note "nvidia-drivers not installed; no out-of-tree rebuild needed"
+		fi
+
+		if depmod -a "$newest" && \
+			dracut --force --kver "$newest" "/boot/initramfs-${newest}.img"; then
+			if lsinitrd "/boot/initramfs-${newest}.img" 2>/dev/null | \
+				grep -q "usr/lib/modules/${newest}/kernel"; then
+				ok "initramfs regenerated for ${newest}"
+			else
+				step_fail "initramfs for ${newest} has no kernel modules"
+			fi
+		else
+			step_fail "initramfs regeneration failed for ${newest}"
+		fi
+
+		# The fallback implementation pinned the old kernel forever. Point the
+		# default at the newest installed kernel; the previous kernel stays in
+		# the GRUB menu as a manual fallback.
+		if [ -f /etc/default/grub ]; then
+			sed -i -E "s|^GRUB_DEFAULT=.*|GRUB_DEFAULT=\"GothAngelsOS GNU/Linux, with Linux ${newest}\"|" \
+				/etc/default/grub || step_fail "could not update GRUB_DEFAULT"
+		fi
+		grubcfg=/boot/grub/grub.cfg
+		grubcmd=""
+		for c in grub-mkconfig grub2-mkconfig; do
+			if command -v "$c" >/dev/null 2>&1; then grubcmd="$c"; break; fi
+		done
+		if [ -n "$grubcmd" ]; then
+			if "$grubcmd" -o "$grubcfg" >/dev/null 2>&1; then
+				ok "GRUB default set to ${newest}; menu regenerated"
+			else
+				step_fail "could not regenerate $grubcfg"
+			fi
+		else
+			step_fail "no grub-mkconfig found"
+		fi
+		warn "reboot to start ${newest}"
+		REBOOT=1
+	else
+		ok "running the newest installed kernel (${running})"
+	fi
+else
+	say "[7/8] Kernel step skipped"
+fi
+
+# -------------------------------------------------------------- 8. report ---
+say "[8/8] Health check"
+
+# Unread news (Gentoo items that need a human).
+unread="$(eselect news list 2>/dev/null | grep -c '^  *[0-9]\{4\}-' || true)"
+[ "${unread:-0}" -gt 0 ] && warn "$unread unread news item(s): run 'eselect news read'"
+
+if [ -e /var/run/reboot-required ] || [ -e /run/reboot-required ]; then
+	warn "system requested a reboot"
+	REBOOT=1
+fi
+if [ -n "${REBOOT:-}" ]; then
+	note "reboot with: loginctl reboot"
+else
+	ok "no reboot needed"
+fi
+
+say "Summary"
+if [ "$FAILED" -eq 0 ]; then
+	ok "update finished with no errors"
+else
+	warn "$FAILED step(s) reported errors — review $LOG"
+fi
+exit $([ "$FAILED" -eq 0 ] && echo 0 || echo 1)

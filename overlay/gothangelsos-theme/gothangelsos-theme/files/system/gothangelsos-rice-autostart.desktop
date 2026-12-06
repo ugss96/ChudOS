@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=GothAngelsOS Rice
+Comment=Ensure the GothAngelsOS theme is present for this account
+Exec=/usr/bin/gothangelsos-rice --ensure
+Icon=preferences-desktop-theme
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;Hyprland;
+X-GNOME-Autostart-enabled=true

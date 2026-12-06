@@ -1,4 +1,4 @@
-# WebOS gaming set — the reason this distro exists.
+# GothAngelsOS gaming set — the reason this distro exists.
 # --- Steam / Proton ---------------------------------------------------------
 # games-util/steam-launcher — Steam is 32-bit only; this image is 64-bit (ABI_X86="64"),
 # so multilib would need a full 32-bit toolchain rebuild. See STATUS.md.

@@ -3,7 +3,7 @@
 <pkgmetadata>
 	<maintainer type="project">
 		<email>ugss96@users.noreply.github.com</email>
-		<name>WebOS</name>
+		<name>GothAngelsOS</name>
 	</maintainer>
 	<upstream>
 		<remote-id type="github">AlirezaKJ/BetterSoundCloud</remote-id>
@@ -12,7 +12,7 @@
 		BetterSoundCloud is a free, open-source desktop client for SoundCloud.
 		It runs SoundCloud's own web player and adds synced lyrics, Discord rich
 		presence, Last.fm scrobbling, an equaliser, themes, plugins, and removes
-		the audio ads between tracks. WebOS extracts the upstream AppImage so no
+		the audio ads between tracks. GothAngelsOS extracts the upstream AppImage so no
 		FUSE installation is required.
 	</longdescription>
 </pkgmetadata>

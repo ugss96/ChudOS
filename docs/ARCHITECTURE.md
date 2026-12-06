@@ -1,20 +1,20 @@
-# WebOS architecture
+# GothAngelsOS architecture
 
-How the pieces of WebOS fit together: the repository, the boot flow, the
-install recipe, and the decisions behind them. This document describes WebOS
-**1.034 "Ashen"** (ISO `webos-1.034-Ashen-amd64.iso`).
+How the pieces of GothAngelsOS fit together: the repository, the boot flow, the
+install recipe, and the decisions behind them. This document describes GothAngelsOS
+**1.034 "Ashen"** (ISO `gothangelsos-1.034-Ashen-amd64.iso`).
 
 ---
 
 ## 1. Principles
 
 1. **Everything is an ebuild.** Nothing is copied into the rootfs except by a
-   package. The installer is itself `app-admin/webos-installer`.
+   package. The installer is itself `app-admin/gothangelsos-installer`.
 2. **Nothing is patched silently.** Kernel patches live in
    `kernel/patchset.conf` with URLs and hashes; `fetch-patches.sh` refuses to
    build on a mismatch.
-3. **The rice is a package.** `webos-theme` owns every dotfile, so
-   `emerge --config webos-theme/webos-theme` re-applies the aesthetic
+3. **The rice is a package.** `gothangelsos-theme` owns every dotfile, so
+   `emerge --config gothangelsos-theme/gothangelsos-theme` re-applies the aesthetic
    idempotently.
 4. **One install code path.** The interactive wizard and
    `--config FILE --yes` fill the same `InstallConfig` and run the same
@@ -25,28 +25,28 @@ install recipe, and the decisions behind them. This document describes WebOS
 ## 2. Repository layout
 
 ```
-WebOS/
+GothAngelsOS/
 ├── build.sh                 top-level entry point (fetch → iso)
 ├── Makefile                 convenience wrappers (make iso, make lint, …)
 ├── branding/                version, os-release, issue, logo
 ├── config/                  Portage configuration injected into the chroot
 │   ├── make.conf            CFLAGS/USE/FEATURES for the whole distro
 │   ├── world                the base world file
-│   ├── repos.conf/          gentoo, webos, guru, hyproverlay, steam-overlay
-│   ├── sets/{base,desktop,gaming,webos-installer}
+│   ├── repos.conf/          gentoo, gothangelsos, guru, hyproverlay, steam-overlay
+│   ├── sets/{base,desktop,gaming,gothangelsos-installer}
 │   └── package.{use,accept_keywords,license,mask}/
 ├── kernel/                  kernel metadata (not the sources)
 │   ├── patchset.conf        the patch series, with URLs and hashes
 │   ├── fetch-patches.sh     resolves, downloads, pins and verifies
-│   └── webos-fragment.config → overlay/sys-kernel/webos-kernel/files/…
-├── overlay/                 the "webos" Gentoo overlay
-│   ├── metadata/, profiles/ repository metadata and the webos profile
-│   ├── eclass/webos-kernel.eclass
-│   ├── sys-kernel/webos-kernel{,-sources}/
-│   ├── app-admin/webos-installer/
-│   └── webos-{base,desktop,gaming,theme}/
+│   └── gothangelsos-fragment.config → overlay/sys-kernel/gothangelsos-kernel/files/…
+├── overlay/                 the "gothangelsos" Gentoo overlay
+│   ├── metadata/, profiles/ repository metadata and the gothangelsos profile
+│   ├── eclass/gothangelsos-kernel.eclass
+│   ├── sys-kernel/gothangelsos-kernel{,-sources}/
+│   ├── app-admin/gothangelsos-installer/
+│   └── gothangelsos-{base,desktop,gaming,theme}/
 ├── installer/               the Rust TUI installer crate
-├── desktop → overlay/webos-theme/webos-theme/files/rice
+├── desktop → overlay/gothangelsos-theme/gothangelsos-theme/files/rice
 ├── livecd/                  live-medium overlay (autologin, live menu, grub.cfg)
 ├── scripts/                 the build pipeline (00-fetch … 50-check)
 └── docs/                    BUILD.md, ARCHITECTURE.md, RELEASE.md
@@ -54,26 +54,26 @@ WebOS/
 
 Two symlinks keep a single source of truth:
 
-* `desktop` → `overlay/webos-theme/webos-theme/files/rice` — the rice lives in
+* `desktop` → `overlay/gothangelsos-theme/gothangelsos-theme/files/rice` — the rice lives in
   the package that installs it.
-* `kernel/webos-fragment.config` → the overlay's kernel fragment — the fragment
+* `kernel/gothangelsos-fragment.config` → the overlay's kernel fragment — the fragment
   lives with the ebuild that consumes it.
 
 ---
 
 ## 3. Layers
 
-WebOS is four things stacked:
+GothAngelsOS is four things stacked:
 
 ```
         ┌──────────────────────────────────────────────┐
-        │  rice        webos-theme  (Hyprland, Waybar…) │
+        │  rice        gothangelsos-theme  (Hyprland, Waybar…) │
         ├──────────────────────────────────────────────┤
-        │  gaming      webos-gaming (Steam, Proton…)    │
-        │  desktop     webos-desktop (Hyprland, SDDM)   │
-        │  base        webos-base    (OpenRC, NM, …)    │
+        │  gaming      gothangelsos-gaming (Steam, Proton…)    │
+        │  desktop     gothangelsos-desktop (Hyprland, SDDM)   │
+        │  base        gothangelsos-base    (OpenRC, NM, …)    │
         ├──────────────────────────────────────────────┤
-        │  kernel      webos-kernel  (LTS + patchset)   │
+        │  kernel      gothangelsos-kernel  (LTS + patchset)   │
         ├──────────────────────────────────────────────┤
         │  base system Gentoo stage3 + our Portage cfg  │
         └──────────────────────────────────────────────┘
@@ -81,25 +81,25 @@ WebOS is four things stacked:
 
 * **Base system** — Gentoo stage3 plus `config/` (make.conf, USE policy,
   keywords, masks, licenses, profile). This is what `bootstrap` produces.
-* **Ebuild repositories** — `::gentoo` plus our `::webos` overlay and three
+* **Ebuild repositories** — `::gentoo` plus our `::gothangelsos` overlay and three
   third-party overlays (`::guru`, `::hyproverlay`, `::steam-overlay`) that
   carry the Hyprland stack, the Steam launcher and miscellaneous gaming tools.
-  Priority is `webos (100) > gentoo (-1000) > third-party (-2000)` — higher
+  Priority is `gothangelsos (100) > gentoo (-1000) > third-party (-2000)` — higher
   wins, so the third-party overlays are consulted only for packages the base
   stack does not carry. See [`BUILD.md`](BUILD.md#10-ebuild-repositories).
-* **Package manager** — the base system and the WebOS meta sets are installed
+* **Package manager** — the base system and the GothAngelsOS meta sets are installed
   with Portage (the Gentoo package manager). `sys-apps/pacman` is *locally
-  packaged by WebOS* in our overlay and is the **application package manager**:
+  packaged by GothAngelsOS* in our overlay and is the **application package manager**:
   once it is installed, applications come from the Arch repositories configured
   in `/etc/pacman.conf` (`core`, `extra`, `multilib`) via `pacman -S`. This gives
   a CachyOS-like "install apps, don't compile them" experience on top of the
   source-built Gentoo base.
-* **Kernel** — `sys-kernel/webos-kernel`, built from upstream LTS plus the
+* **Kernel** — `sys-kernel/gothangelsos-kernel`, built from upstream LTS plus the
   patch series, configured by the fragment.
-* **Meta sets** — `webos-base`, `webos-desktop`, `webos-gaming` are pure
+* **Meta sets** — `gothangelsos-base`, `gothangelsos-desktop`, `gothangelsos-gaming` are pure
   metapackages (`RDEPEND` only). `config/sets/*` mirror them for build-time
   `emerge @set` convenience.
-* **Rice** — `webos-theme` owns the dotfiles and the session glue.
+* **Rice** — `gothangelsos-theme` owns the dotfiles and the session glue.
 
 `config/sets/*` and the metapackage `RDEPEND` overlap on purpose: the sets are
 what the build emerges, the metapackages are what an installed system can
@@ -126,7 +126,7 @@ hash is never rewritten; a mismatch aborts the build.
 
 No patches are enabled for 6.12: the BORE, Wine `fsync`/`ntsync` and BBRv3
 entries in `patchset.conf` are commented out because their upstream URLs are
-unavailable, so the image ships a stock 6.12.119 LTS with the WebOS config
+unavailable, so the image ships a stock 6.12.119 LTS with the GothAngelsOS config
 fragment. The fragment still sets `CONFIG_SCHED_BORE` and
 `CONFIG_TCP_CONG_BBR3`; kconfig drops symbols the tree does not provide.
 
@@ -138,29 +138,29 @@ directly breaks `src_unpack`.
 
 ### Config fragment
 
-The kernel is configured by merging `webos-fragment.config` over upstream
-`defconfig`. `webos-kernel.eclass` implements `webos_merge_config`, which is
+The kernel is configured by merging `gothangelsos-fragment.config` over upstream
+`defconfig`. `gothangelsos-kernel.eclass` implements `gothangelsos_merge_config`, which is
 deliberately stricter than `scripts/kconfig/merge_config.sh`: each `CONFIG_*`
 symbol in the fragment **replaces** whatever the base said, including a prior
 `# CONFIG_FOO is not set`. `make olddefconfig` resolves anything new.
 
-The fragment sets `CONFIG_LOCALVERSION="-webos"`, `CONFIG_HZ=1000`,
+The fragment sets `CONFIG_LOCALVERSION="-gothangelsos"`, `CONFIG_HZ=1000`,
 `CONFIG_PREEMPT_DYNAMIC=y`, `CONFIG_SCHED_CLASS_EXT=y` (sched-ext),
 `CONFIG_SCHED_BORE=y` (harmless if the patch is absent) and the usual desktop
-knobs. The installed release string is therefore `6.12.119-webos`.
+knobs. The installed release string is therefore `6.12.119-gothangelsos`.
 
 ### Eclass
 
-`webos-kernel.eclass` provides four functions shared by
-`webos-kernel` and `webos-kernel-sources`:
+`gothangelsos-kernel.eclass` provides four functions shared by
+`gothangelsos-kernel` and `gothangelsos-kernel-sources`:
 
 | Function | Purpose |
 | --- | --- |
-| `webos_apply_patchset` | Apply `series`; a missing patch is fatal. Falls back to `${FILESDIR}/*.patch` with a warning if no series was resolved. |
-| `webos_merge_config` | Deterministic Kconfig fragment merge. |
-| `webos_kernel_make` | `make` with the right `ARCH`/`CC`/`LD`/jobs. |
-| `webos_kernel_release` | Print the release string. |
-| `webos_kernel_install` | Install the image, modules, and a header tree for DKMS/out-of-tree builds. |
+| `gothangelsos_apply_patchset` | Apply `series`; a missing patch is fatal. Falls back to `${FILESDIR}/*.patch` with a warning if no series was resolved. |
+| `gothangelsos_merge_config` | Deterministic Kconfig fragment merge. |
+| `gothangelsos_kernel_make` | `make` with the right `ARCH`/`CC`/`LD`/jobs. |
+| `gothangelsos_kernel_release` | Print the release string. |
+| `gothangelsos_kernel_install` | Install the image, modules, and a header tree for DKMS/out-of-tree builds. |
 
 The sources package ships the patched tree under `/usr/src/linux-<PV>` and the
 fragment alongside it, so a manual build is `make defconfig` +
@@ -171,7 +171,7 @@ symlink so the *configured* tree is always the default.
 
 ## 5. The installer
 
-A single Rust binary (`installer/`, crate `webos-installer`), ~1 MB, release
+A single Rust binary (`installer/`, crate `gothangelsos-installer`), ~1 MB, release
 profile `opt-level="z"`, LTO, `panic="abort"`, stripped. Dependencies: `ratatui`
 + `crossterm` for the TUI, `serde`/`toml` for the answer file, `anyhow`/
 `thiserror` for errors, `libc` for the euid check.
@@ -202,15 +202,15 @@ touches the disk before the summary page is confirmed.
 
 `rootfs::locate()` looks, in order, at:
 
-* `$WEBOS_ROOTFS` (explicit override: a directory or a tarball),
+* `$GOTHANGELOSOS_ROOTFS` (explicit override: a directory or a tarball),
 * a fixed list of mounted live roots (`/run/initramfs/live`, `/run/rootfs`,
-  `/run/webos/rootfs`, …),
+  `/run/gothangelsos/rootfs`, …),
 * a fixed list of rootfs tarballs.
 
-A directory counts as a WebOS root if it has `etc/` and `usr/` plus either
-`etc/webos-release`, an `os-release` mentioning `ID=webos`/`WebOS`, or a
-`usr/local/portage/webos` overlay. If only an unmounted `webos.squashfs` is
-found, `install::run` calls `rootfs::ensure_mounted("/run/webos/rootfs")` and
+A directory counts as a GothAngelsOS root if it has `etc/` and `usr/` plus either
+`etc/gothangelsos-release`, an `os-release` mentioning `ID=gothangelsos`/`GothAngelsOS`, or a
+`usr/local/portage/gothangelsos` overlay. If only an unmounted `gothangelsos.squashfs` is
+found, `install::run` calls `rootfs::ensure_mounted("/run/gothangelsos/rootfs")` and
 looks again.
 
 ### The install recipe (`install::run`)
@@ -222,7 +222,7 @@ Linear and logged, so a failed install reads like a recipe:
 2. **Partition** — `sgdisk --zap-all`, then ESP (UEFI, `ef00`) or BIOS boot
    (`ef02`), optional swap (`8200`), and a root partition (`8300`).
 3. **Encrypt** — optional LUKS2 (`aes-xts-plain64`, argon2id), opened as
-   `webos_crypt`.
+   `gothangelsos_crypt`.
 4. **Filesystems** — `mkfs.btrfs`/`ext4`/`xfs`; on btrfs, create the subvolumes
    `@ @home @snapshots @cache @log @tmp` and remount by subvolume with
    `compress=zstd:1,noatime,ssd,space_cache=v2,discard=async`.
@@ -231,13 +231,13 @@ Linear and logged, so a failed install reads like a recipe:
    `machine-id` and SSH host keys.
 6. **fstab / crypttab** — UUID-based, btrfs subvolumes, a `/tmp` tmpfs.
 7. **Configure in chroot** — hostname, locale, timezone, keymap, users,
-   sudoers, OpenRC services, the rice, GPU selection, `/etc/webos/install.toml`,
-   and removal of the live-medium glue (`/etc/inittab.webos-orig` restored,
-   `/etc/webos-live` and friends deleted).
+   sudoers, OpenRC services, the rice, GPU selection, `/etc/gothangelsos/install.toml`,
+   and removal of the live-medium glue (`/etc/inittab.gothangelsos-orig` restored,
+   `/etc/gothangelsos-live` and friends deleted).
 8. **Initramfs** — `dracut` inside the target, adding `crypt`/`dm` for LUKS
    and `btrfs` for btrfs.
 9. **Bootloader** — GRUB (see below).
-10. **Record** — copy the command log to `/var/log/webos-install.log`, then
+10. **Record** — copy the command log to `/var/log/gothangelsos-install.log`, then
     unmount everything.
 
 ### Bootloader
@@ -246,7 +246,7 @@ Only GRUB is supported: it is the one bootloader that installs cleanly onto
 both a UEFI ESP and a BIOS MBR from the same medium.
 
 * UEFI: `grub-install --target=x86_64-efi --efi-directory=/boot/efi
-  --bootloader-id=WebOS`, with a fallback copy to
+  --bootloader-id=GothAngelsOS`, with a fallback copy to
   `/boot/efi/EFI/BOOT/BOOTX64.EFI`. If the machine booted in BIOS mode, the
   NVRAM entry is skipped (`--no-nvram`) rather than failing the install.
 * BIOS: `grub-install --target=i386-pc --boot-directory=/boot`.
@@ -255,7 +255,7 @@ The kernel command line is generated by `kernel_cmdline`:
 
 ```
 quiet loglevel=3 nowatchdog
-root=UUID=<uuid>            # or rd.luks.name=<uuid>=webos_crypt root=/dev/mapper/webos_crypt
+root=UUID=<uuid>            # or rd.luks.name=<uuid>=gothangelsos_crypt root=/dev/mapper/gothangelsos_crypt
 rootflags=subvol=@          # btrfs only
 nvidia-drm.modeset=1 …      # nvidia only
 ```
@@ -267,15 +267,15 @@ subvolid 5 and finds no `/sbin/init`.
 
 ## 6. The rice
 
-`webos-theme` installs the pristine rice under `/usr/share/webos/rice` and a
-set of helper binaries (`webos-rice`, `webos-session`, `webos-wallpaper`,
-`webos-shot`, `webos-gaming`, `webos-fastfetch`, `webos-chafa-logo`,
-`webos-menu`, `webos-music`, `webos-stats`, `webos-refresh`). Files that another package owns (GTK configs,
+`gothangelsos-theme` installs the pristine rice under `/usr/share/gothangelsos/rice` and a
+set of helper binaries (`gothangelsos-rice`, `gothangelsos-session`, `gothangelsos-wallpaper`,
+`gothangelsos-shot`, `gothangelsos-gaming`, `gothangelsos-fastfetch`, `gothangelsos-chafa-logo`,
+`gothangelsos-menu`, `gothangelsos-music`, `gothangelsos-stats`, `gothangelsos-refresh`). Files that another package owns (GTK configs,
 SDDM's config, Hyprland's own files) are **not** shipped from the package
-image; they are written by `webos-rice --system` in `pkg_postinst`, with a
+image; they are written by `gothangelsos-rice --system` in `pkg_postinst`, with a
 one-time backup, which keeps the tree free of file collisions.
 
-`emerge --config webos-theme/webos-theme` re-applies everything idempotently,
+`emerge --config gothangelsos-theme/gothangelsos-theme` re-applies everything idempotently,
 including for every account in `/home`.
 
 ### Palette (Ashen)
@@ -299,12 +299,12 @@ of the install-feedback contract and are not part of the desktop palette.
 
 ### Session
 
-Login is SDDM. The session entries are named `webos` (not
+Login is SDDM. The session entries are named `gothangelsos` (not
 `hyprland`) so they never collide with the upstream package. The installer
 links only the session for the chosen profile into
-`/usr/share/webos/sessions`, so the greeter shows one option; `webos-session`
-exports the environment and starts Hyprland with the WebOS Lua rice.
-`webos-gamescope.desktop` exists for manual gamescope launches but is not
+`/usr/share/gothangelsos/sessions`, so the greeter shows one option; `gothangelsos-session`
+exports the environment and starts Hyprland with the GothAngelsOS Lua rice.
+`gothangelsos-gamescope.desktop` exists for manual gamescope launches but is not
 offered at login.
 
 ---
@@ -315,25 +315,25 @@ The ISO is a hybrid BIOS+UEFI image built by `grub-mkrescue`:
 
 ```
 /boot/grub/grub.cfg          generated from livecd/boot/grub/grub.cfg
-/boot/vmlinuz-webos          the kernel
-/boot/initramfs-webos.img    dracut, with dmsquash-live
-/live/webos.squashfs         the live system (also the install source)
-/webos/version               branding read by the live session
+/boot/vmlinuz-gothangelsos          the kernel
+/boot/initramfs-gothangelsos.img    dracut, with dmsquash-live
+/live/gothangelsos.squashfs         the live system (also the install source)
+/gothangelsos/version               branding read by the live session
 ```
 
 `dmsquash-live` mounts the squashfs at `/run/initramfs/live` with an
 overlayfs upper layer, so the live system is writable but ephemeral. The
 installer treats `/run/initramfs/live` as its source.
 
-**Live autologin.** tty1 logs in as root and runs `webos-live-session`, a small
+**Live autologin.** tty1 logs in as root and runs `gothangelsos-live-session`, a small
 menu in front of the installer. Two mechanisms cover the stage3 ambiguity:
 `livecd/etc/conf.d/agetty.tty1` (OpenRC `agetty`) and an `/etc/inittab` patch
-(sysvinit), the latter backed up as `/etc/inittab.webos-orig`. The installer
+(sysvinit), the latter backed up as `/etc/inittab.gothangelsos-orig`. The installer
 restores the backup and deletes the rest of the glue, so an installed system
 boots to a normal login.
 
-**Safety net.** `webos-live-session` and `/etc/profile.d/99-webos-live.sh` both
-check for `/etc/webos-live` before doing anything, so the live session can
+**Safety net.** `gothangelsos-live-session` and `/etc/profile.d/99-gothangelsos-live.sh` both
+check for `/etc/gothangelsos-live` before doing anything, so the live session can
 never take over a real system.
 
 ---
@@ -343,10 +343,10 @@ never take over a real system.
 ### Live medium → install
 
 ```
-firmware → GRUB (hybrid) → vmlinuz-webos + initramfs-webos.img
-        → dracut dmsquash-live mounts /live/webos.squashfs at /run/initramfs/live
+firmware → GRUB (hybrid) → vmlinuz-gothangelsos + initramfs-gothangelsos.img
+        → dracut dmsquash-live mounts /live/gothangelsos.squashfs at /run/initramfs/live
         → OpenRC boots; tty1 autologins root
-        → webos-live-session → webos-installer
+        → gothangelsos-live-session → gothangelsos-installer
         → partition, copy /run/initramfs/live, chroot-configure
         → dracut + grub-install in the target
         → reboot into the installed system
@@ -355,9 +355,9 @@ firmware → GRUB (hybrid) → vmlinuz-webos + initramfs-webos.img
 ### Installed system
 
 ```
-firmware → GRUB → vmlinuz-6.12.119-webos + initramfs
+firmware → GRUB → vmlinuz-6.12.119-gothangelsos + initramfs
         → root=UUID=… [rd.luks.name=…] rootflags=subvol=@
-        → OpenRC → SDDM → webos-session → Hyprland
+        → OpenRC → SDDM → gothangelsos-session → Hyprland
 ```
 
 ---

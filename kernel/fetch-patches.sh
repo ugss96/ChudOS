@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Resolve, download and hash the WebOS kernel patch series.
+# Resolve, download and hash the GothAngelsOS kernel patch series.
 #
 #   kernel/fetch-patches.sh [--out DIR] [--verify] [--kernel-series 6.12]
 #
@@ -20,12 +20,12 @@
 # committed.  It never rewrites a non-auto hash.
 set -Eeuo pipefail
 
-WEBOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-source "${WEBOS_ROOT}/scripts/lib/common.sh"
+GOTHANGELOSOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${GOTHANGELOSOS_ROOT}/scripts/lib/common.sh"
 
-PATCHSET_CONF="${WEBOS_ROOT}/kernel/patchset.conf"
-OUT_DIR="${WEBOS_ROOT}/build/cache/kernel-patches"
-SERIES="${WEBOS_KERNEL_SERIES:-6.12}"
+PATCHSET_CONF="${GOTHANGELOSOS_ROOT}/kernel/patchset.conf"
+OUT_DIR="${GOTHANGELOSOS_ROOT}/build/cache/kernel-patches"
+SERIES="${GOTHANGELOSOS_KERNEL_SERIES:-6.12}"
 MODE="fetch"
 
 while [[ $# -gt 0 ]]; do

@@ -1,0 +1,64 @@
+#!/bin/sh
+# GothAngelsOS — one-shot first-boot and boot-time glue.
+# Installed by gothangelsos-theme/gothangelsos-theme as /etc/local.d/gothangelsos.start.
+#
+# local.d scripts are executed directly by OpenRC's `local` service, so this
+# must be a plain shell script (not an openrc-run service script).
+# Everything here is idempotent and safe to run on every boot.
+set -u
+
+log_fail() {
+	# OpenRC captures stderr in /var/log/rc.log; also send it to syslog.
+	printf 'gothangelsos: %s\n' "$*" >&2
+	logger -t gothangelsos-start -- "$*" 2>/dev/null || true
+}
+
+# 1. zram: a compressed swap device sized to RAM/2, capped at 8 GiB.
+#    Cheaper than a swapfile on a desktop that mostly runs games.
+if ! swapon --show=NAME --noheadings 2>/dev/null | grep -q zram; then
+	if command -v zramctl >/dev/null 2>&1; then
+		modprobe zram 2>/dev/null || true
+		mem_kb="$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null)"
+		[ -n "$mem_kb" ] || mem_kb=4194304
+		size=$(( mem_kb / 2 ))
+		[ "$size" -gt 8388608 ] && size=8388608
+
+		if [ -b /dev/zram0 ]; then
+			zram_dev=/dev/zram0
+		else
+			zram_dev="$(zramctl --find --size "${size}K" --algorithm zstd 2>/dev/null || true)"
+		fi
+
+		if [ -n "$zram_dev" ] && [ -b "$zram_dev" ]; then
+			# Older kernels built without CONFIG_ZRAM_BACKEND_ZSTD cannot take
+			# zstd here; fall back to the always-available lzo-rle backend
+			# instead of failing silently (that left /proc/swaps empty).
+			for alg in zstd lzo-rle lzo; do
+				zramctl "$zram_dev" --size "${size}K" --algorithm "$alg" >/dev/null 2>&1 || continue
+				if mkswap "$zram_dev" >/dev/null 2>&1 && swapon --priority 100 "$zram_dev" >/dev/null 2>&1; then
+					break
+				fi
+			done
+		fi
+
+		if ! swapon --show=NAME --noheadings 2>/dev/null | grep -q zram; then
+			log_fail "zram swap was not enabled (device=${zram_dev:-none}, size=${size}K) — check zramctl, mkswap and the kernel zram backends"
+		fi
+	else
+		log_fail "zramctl not found; zram swap disabled"
+	fi
+fi
+
+# 2. VM tuning that helps games without hurting anything else.
+sysctl -q -w vm.swappiness=100 2>/dev/null || true      # zram wants to be used
+sysctl -q -w vm.vfs_cache_pressure=50 2>/dev/null || true
+sysctl -q -w vm.max_map_count=2147483642 2>/dev/null || true   # Proton wants this
+sysctl -q -w kernel.split_lock_mitigate=0 2>/dev/null || true
+sysctl -q -w net.core.netdev_max_backlog=16384 2>/dev/null || true
+
+# 3. Make sure the wallpaper exists (harmless if it already does).
+if [ -x /usr/bin/gothangelsos-wallpaper ] && [ ! -s /usr/share/gothangelsos/wallpaper/gothangelsos-wallpaper.png ]; then
+	/usr/bin/gothangelsos-wallpaper --quiet 2>/dev/null || true
+fi
+
+exit 0

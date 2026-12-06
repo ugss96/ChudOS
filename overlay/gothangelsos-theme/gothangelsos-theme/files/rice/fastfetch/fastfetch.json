@@ -1,0 +1,95 @@
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "logo": {
+        "type": "file",
+        "source": "/usr/share/gothangelsos/rice/fastfetch/gothangelsos.txt",
+        "padding": {
+            "top": 1,
+            "right": 2
+        },
+        "color": {
+            "1": "white"
+        }
+    },
+    "display": {
+        "separator": "  ",
+        "color": {
+            "keys": "bold_white",
+            "title": "white",
+            "output": "38;2;216;216;216",
+            "separator": "38;2;122;122;122"
+        },
+        "percent": {
+            "color": {
+                "green": "38;2;216;216;216",
+                "yellow": "38;2;122;122;122",
+                "red": "38;2;122;122;122"
+            }
+        },
+        "key": {
+            "type": "both"
+        }
+    },
+    "modules": [
+        {
+            "type": "display",
+            "key": "Display",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "uptime",
+            "key": "Uptime",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "cpu",
+            "key": "CPU",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "gpu",
+            "key": "GPU",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "terminal",
+            "key": "Terminal",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "memory",
+            "key": "Memory",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "disk",
+            "key": "Disk",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "packages",
+            "key": "Packages",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "shell",
+            "key": "Shell",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        },
+        {
+            "type": "datetime",
+            "key": "Date",
+            "keyColor": "bold_white",
+            "outputColor": "38;2;216;216;216"
+        }
+    ]
+}

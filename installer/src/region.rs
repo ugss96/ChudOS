@@ -101,7 +101,7 @@ fn local_timezone() -> Option<String> {
 }
 
 fn network_timezone() -> Option<(String, Option<String>)> {
-    // All endpoints are plain JSON. `curl` is in @webos-installer, so the
+    // All endpoints are plain JSON. `curl` is in @gothangelsos-installer, so the
     // live medium always has it. Failures fall through to the next endpoint.
     let endpoints = [
         ("https://ipapi.co/json/", Some("country_code")),

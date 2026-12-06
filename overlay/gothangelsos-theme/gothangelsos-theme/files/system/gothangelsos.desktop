@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=GothAngelsOS
+Comment=GothAngelsOS desktop (Hyprland, Wayland)
+Exec=/usr/bin/gothangelsos-session
+TryExec=/usr/bin/gothangelsos-session
+Type=Application
+DesktopNames=Hyprland

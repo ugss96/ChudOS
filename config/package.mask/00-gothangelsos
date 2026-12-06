@@ -1,0 +1,19 @@
+# Packages masked on GothAngelsOS.
+# We do not ship systemd as PID 1; mask anything that hard-requires it.
+# NOTE: sys-apps/systemd-utils is *kept* — it is our udev provider on OpenRC.
+sys-apps/systemd
+# Keep our own kernel; do not let anything pull a vanilla dist-kernel.
+sys-kernel/gentoo-kernel
+sys-kernel/gentoo-kernel-bin
+sys-kernel/vanilla-kernel
+# Desktop environments we do not ship by default (keep the image light).
+# KDE Plasma is provided as an alternative profile via @plasma; keep it out of @desktop.
+gnome-base/gnome
+gnome-base/gnome-shell
+xfce-base/xfce4-meta
+lxde-base/lxde-meta
+# Keep Spotify 1.3.4 so Spicetify patches are not overwritten.
+>=media-sound/spotify-1.3.5
+# Flatpak is supported on every profile and installed by default.
+# mailutils 3.21 collides with itself under merged-/usr (/bin/mail vs /usr/bin/mail)
+net-mail/mailutils

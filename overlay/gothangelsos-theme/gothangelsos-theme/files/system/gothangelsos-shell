@@ -1,0 +1,19 @@
+#!/bin/sh
+export LANG="${LANG:-C.UTF-8}"
+# GothAngelsOS shell wrapper.
+# kitty is configured with `shell /usr/bin/gothangelsos-shell`, so every interactive
+# terminal shows the GothAngelsOS fastfetch card before handing over to the user's
+# real shell. Nested shells are left alone via GOTHANGELOSOS_FASTFETCH_SHOWN.
+if [ "$#" -eq 0 ] && [ -t 0 ] && [ -t 1 ] && [ -z "${GOTHANGELOSOS_FASTFETCH_SHOWN:-}" ]; then
+	export GOTHANGELOSOS_FASTFETCH_SHOWN=1
+	if command -v gothangelsos-fastfetch >/dev/null 2>&1; then
+		gothangelsos-fastfetch 2>/dev/null || true
+	elif command -v fastfetch >/dev/null 2>&1; then
+		fastfetch 2>/dev/null || true
+	fi
+fi
+
+shell="${SHELL:-/bin/bash}"
+# Never recurse if SHELL itself points at this wrapper.
+[ "$shell" = "/usr/bin/gothangelsos-shell" ] && shell=/bin/bash
+exec "$shell" "$@"

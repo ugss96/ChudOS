@@ -162,7 +162,7 @@ pub fn verify_target(disk: &Disk) -> Result<()> {
     }
     if disk.size_bytes < 8 * 1024 * 1024 * 1024 {
         bail!(
-            "{} is only {}; WebOS needs at least 8 GiB",
+            "{} is only {}; GothAngelsOS needs at least 8 GiB",
             disk.path,
             disk.human_size()
         );

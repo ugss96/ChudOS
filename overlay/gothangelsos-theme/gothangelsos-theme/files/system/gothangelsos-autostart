@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# ─────────────────────────────────────────────────────────────────────────────
+#  gothangelsos-autostart — start the session services for a GothAngelsOS Wayland session.
+#
+#    gothangelsos-autostart hyprland
+#
+#  The GothAngelsOS mono rice is the only shell: waybar + mako + hypridle + hyprpaper.
+#  GOTHANGELOSOS_SHELL is still read for compatibility but only selects the same stack.
+#
+#  Log: /tmp/gothangelsos-autostart.log
+# ─────────────────────────────────────────────────────────────────────────────
+set -u
+
+COMPOSITOR="${1:-hyprland}"
+SHELL_KIND="${GOTHANGELOSOS_SHELL:-mono}"
+export GOTHANGELOSOS_COMPOSITOR="$COMPOSITOR"
+log=/tmp/gothangelsos-autostart.log
+
+running() { pgrep -x -- "$1" >/dev/null 2>&1; }
+note() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >>"$log"; }
+
+note "start (compositor=$COMPOSITOR shell=$SHELL_KIND)"
+
+# gothangelsos-session also calls this as a fallback for rice copies that predate the
+# Hyprland exec-once lines. Serialize so only one instance starts services.
+# A directory lock is used instead of flock: the daemons started below would
+# inherit an flock file descriptor and keep the lock held for their lifetime.
+lock="${XDG_RUNTIME_DIR:-/tmp}/gothangelsos-autostart.lock.d"
+if ! mkdir "$lock" 2>/dev/null; then
+	other="$(cat "$lock/pid" 2>/dev/null || true)"
+	if [[ -n "$other" ]] && kill -0 "$other" 2>/dev/null; then
+		note "another gothangelsos-autostart ($other) is running; skipping"
+		exit 0
+	fi
+	# A just-created lock may not have its pid yet; only break old ones.
+	if [[ -z "$other" ]] && (( $(date +%s) - $(stat -c %Y "$lock" 2>/dev/null || echo 0) < 30 )); then
+		note "another gothangelsos-autostart is starting; skipping"
+		exit 0
+	fi
+	rm -rf "$lock" 2>/dev/null || true
+	mkdir "$lock" 2>/dev/null || exit 0
+fi
+printf '%s\n' "$$" >"$lock/pid" 2>/dev/null || true
+trap 'rm -rf "$lock" 2>/dev/null || true' EXIT
+
+# ── saved refresh rate ──────────────────────────────────────────────────────
+# Restore the exact monitor modes saved by gothangelsos-refresh, then watch live
+# changes from wdisplays/wlr-randr so they persist across logout.
+if command -v gothangelsos-refresh >/dev/null 2>&1; then
+	note "restoring saved refresh rate"
+	gothangelsos-refresh --restore >>"$log" 2>&1 || note "refresh restore failed"
+	note "watching for refresh-rate changes"
+	gothangelsos-refresh --watch >>"$log" 2>&1 &
+fi
+
+# ── portals + polkit ────────────────────────────────────────────────────────
+# gothangelsos-portals starts the portal implementations and the polkit agent.
+if command -v gothangelsos-portals >/dev/null 2>&1; then
+	note "starting gothangelsos-portals (shell=$SHELL_KIND)"
+	gothangelsos-portals >>"$log" 2>&1 || note "gothangelsos-portals failed"
+fi
+
+# ── audio (per-user PipeWire stack) ─────────────────────────────────────────
+# Order matters: the session manager needs Pipewire, and the PulseAudio
+# shim needs both. Give each daemon a second to appear before starting the
+# next one.
+if running pipewire; then
+	note "pipewire already running"
+elif command -v pipewire >/dev/null 2>&1; then
+	note "starting pipewire"
+	pipewire >>"$log" 2>&1 &
+	sleep 1
+fi
+if running wireplumber; then
+	note "wireplumber already running"
+elif command -v wireplumber >/dev/null 2>&1; then
+	note "starting wireplumber"
+	wireplumber >>"$log" 2>&1 &
+	sleep 1
+fi
+if running pipewire-pulse; then
+	note "pipewire-pulse already running"
+elif command -v pipewire-pulse >/dev/null 2>&1; then
+	note "starting pipewire-pulse"
+	pipewire-pulse >>"$log" 2>&1 &
+fi
+
+# ── shell ───────────────────────────────────────────────────────────────────
+# The mpris pill follows this single bridge: Spotify first, then the
+# BetterSoundCloud now-playing track. It also hides Firefox/Chromium playlists
+# and keeps the real artist instead of the uploader name.
+if running gothangelsos-mpris; then
+	note "gothangelsos-mpris already running"
+elif command -v gothangelsos-mpris >/dev/null 2>&1; then
+	note "starting gothangelsos-mpris"
+	gothangelsos-mpris >>"$log" 2>&1 &
+fi
+if running waybar; then
+	note "waybar already running"
+elif command -v waybar >/dev/null 2>&1; then
+	note "starting waybar"
+	cfg="$HOME/.config/waybar/config.jsonc"
+	[[ -f "$cfg" ]] || cfg=/usr/share/gothangelsos/rice/waybar/config.jsonc
+	[[ -f "$cfg" ]] || cfg=/etc/xdg/waybar/config.jsonc
+	st="$HOME/.config/waybar/style.css"
+	[[ -f "$st" ]] || st=/usr/share/gothangelsos/rice/waybar/style.css
+	[[ -f "$st" ]] || st=/etc/xdg/waybar/style.css
+	# Waybar 0.15 sends legacy IPC dispatches that Hyprland 0.57 rejects.
+	shim=/usr/lib/gothangelsos/waybar-ipc-shim.so
+	[[ -f "$shim" ]] && export LD_PRELOAD="$shim${LD_PRELOAD:+:$LD_PRELOAD}"
+	for _ in 1 2 3 4 5; do
+		waybar -c "$cfg" -s "$st" >>"$log" 2>&1 &
+		sleep 2
+		running waybar && break
+		sleep 1
+	done
+	unset LD_PRELOAD
+	running waybar || note "waybar did not stay running (see $log)"
+fi
+if running mako; then
+	note "mako already running"
+elif command -v mako >/dev/null 2>&1; then
+	note "starting mako"
+	mako >>"$log" 2>&1 &
+fi
+if running hypridle; then
+	note "hypridle already running"
+elif command -v hypridle >/dev/null 2>&1 && [[ "$COMPOSITOR" == "hyprland" ]]; then
+	note "starting hypridle"
+	hypridle >>"$log" 2>&1 &
+fi
+# Start the custom dropdown daemons hidden. waybar/keybindings toggle them
+# later with --toggle; they do not draw a layer until asked to.
+if command -v gothangelsos-music >/dev/null 2>&1; then
+	note "starting gothangelsos-music (hidden)"
+	gothangelsos-music --start >>"$log" 2>&1 &
+fi
+if command -v gothangelsos-stats >/dev/null 2>&1; then
+	note "starting gothangelsos-stats (hidden)"
+	gothangelsos-stats --start >>"$log" 2>&1 &
+fi
+# hyprsunset reads ~/.config/hypr/hyprsunset.conf; start it so any configured
+# colour-temperature profile is applied by the daemon itself.
+if running hyprsunset; then
+	note "hyprsunset already running"
+elif command -v hyprsunset >/dev/null 2>&1 && [[ "$COMPOSITOR" == "hyprland" ]]; then
+	note "starting hyprsunset"
+	hyprsunset >>"$log" 2>&1 &
+fi
+
+# ── wallpaper ───────────────────────────────────────────────────────────────
+WALL=/usr/share/gothangelsos/wallpaper/gothangelsos-wallpaper.png
+if running hyprpaper; then
+	note "hyprpaper already running"
+elif command -v hyprpaper >/dev/null 2>&1; then
+	note "starting hyprpaper"
+	hyprpaper >>"$log" 2>&1 &
+	if [[ -f "$WALL" ]]; then
+		for _ in 1 2 3 4 5; do
+			sleep 1
+			hyprctl hyprpaper preload "$WALL" >/dev/null 2>&1 \
+				&& hyprctl hyprpaper wallpaper ",$WALL" >/dev/null 2>&1 \
+				&& break
+		done
+	fi
+fi
+
+exit 0

@@ -1,8 +1,8 @@
-# WebOS Audit - 2026-11-11
+# GothAngelsOS Audit - 2026-11-11
 
 > **Post-audit status:** this is the historical 2026-11-11 audit, preserved as a
 > snapshot of the tree at commit `1aa292a`. The production rebuild is
-> **WebOS 1.01 "Ashen"** (ISO `webos-1.01-Ashen-amd64.iso`). Palette,
+> **GothAngelsOS 1.01 "Ashen"** (ISO `gothangelsos-1.01-Ashen-amd64.iso`). Palette,
 > module-count, waybar and documentation claims recorded below were superseded
 > by the 1.01 fixes; the corrected values are called out inline. The installer's
 > `theme.rs` red-to-green progress colours are intentionally unchanged.
@@ -36,7 +36,7 @@ a Gentoo container — see the Phase 7 sections and "Final build" below.
 
 **Phase 3: Config Correctness** ✓
 - Portage config: CORRECT
-- Overlay priorities: CORRECT (webos 100 > gentoo -1000 > third-party -2000)
+- Overlay priorities: CORRECT (gothangelsos 100 > gentoo -1000 > third-party -2000)
 - Kernel patchset: COMPLETE (BORE, fsync, ntsync, BBRv3, AMD P-State, MGLRU)
 - Kernel config fragment: COMPLETE (386 lines (current), all gaming features enabled)
 
@@ -46,7 +46,7 @@ a Gentoo container — see the Phase 7 sections and "Final build" below.
 - Fixed kitty.conf color mismatches
 - fastfetch: 10 modules (correct in 1.01: display, uptime, cpu, gpu, terminal,
   memory, disk, packages, shell, datetime; chafa command-raw logo)
-- webos-rice: --wallpaper and --wallpaper-menu implemented
+- gothangelsos-rice: --wallpaper and --wallpaper-menu implemented
 
 **Phase 5: Taskbar** ✓
 - Implementation: waybar (standard, not custom)
@@ -61,7 +61,7 @@ a Gentoo container — see the Phase 7 sections and "Final build" below.
 ### ❌ INCOMPLETE PHASE (1/7) — historical host-only result
 
 **Phase 7: Rebuild ISO** - CANNOT COMPLETE on the original host
-- Host OS: CachyOS (not Gentoo) - WebOS requires Gentoo to build
+- Host OS: CachyOS (not Gentoo) - GothAngelsOS requires Gentoo to build
 - Root access: Required but unavailable (sudo needs password)
 - Missing tools: squashfs-tools, libisoburn (cannot install without sudo)
 - Build system: VERIFIED AND READY (all scripts/configs correct)
@@ -82,11 +82,11 @@ sections and "Final build" below.
 
 ## Build Requirements (For User)
 To complete Phase 7, you need:
-1. **Gentoo Linux host** (or set WEBOS_FORCE=1, unsupported)
+1. **Gentoo Linux host** (or set GOTHANGELOSOS_FORCE=1, unsupported)
 2. **Root/sudo access** with password
 3. **Install tools**: `sudo pacman -S squashfs-tools libisoburn` (on CachyOS)
    OR `sudo emerge sys-fs/squashfs-tools app-cdr/xorriso` (on Gentoo)
-4. **Run**: `cd /home/brah/WebOS && sudo ./build.sh all` (or with WEBOS_FORCE=1 on non-Gentoo)
+4. **Run**: `cd /home/brah/GothAngelsOS && sudo ./build.sh all` (or with GOTHANGELOSOS_FORCE=1 on non-Gentoo)
 
 ---
 
@@ -128,8 +128,8 @@ Status: COMPLETE ✓
 
 Checked:
 - Portage config (make.conf): CORRECT (x86-64-v3, -march flags, OpenRC setup)
-- Overlay priorities: CORRECT (webos 100 > gentoo -1000 > guru/hyproverlay/steam -2000)
-- Package sets: VERIFIED (@base, @desktop, @gaming, @webos-installer all exist)
+- Overlay priorities: CORRECT (gothangelsos 100 > gentoo -1000 > guru/hyproverlay/steam -2000)
+- Package sets: VERIFIED (@base, @desktop, @gaming, @gothangelsos-installer all exist)
 - Kernel patchset: COMPLETE (BORE, fsync, ntsync, BBRv3, AMD P-State, MGLRU)
 - Kernel fragment: COMPLETE (386 lines (current), all gaming/desktop features enabled)
 - Btrfs layout: NOT IN CONFIG (installer handles @ @home @snapshots @cache @log @tmp)
@@ -150,11 +150,11 @@ Status: COMPLETE ✓
 Checked:
 - installer/src/theme.rs: intentionally separate (red-to-green progress colours;
   not the desktop palette)
-- hypr/webos-colors.lua: CORRECT (1.01 refined Ashen greyscale)
+- hypr/gothangelsos-colors.lua: CORRECT (1.01 refined Ashen greyscale)
 - waybar/style.css: CORRECT (floating near-opaque capsules, matching palette)
 - kitty/kitty.conf: FIXED (#000000 bg, #D8D8D8 text, #E8E8E8 accent, opacity 0.82)
 - fastfetch: CORRECT (exactly 10 modules, command-raw chafa logo)
-- webos-rice script: COMPLETE (--wallpaper and --wallpaper-menu implemented)
+- gothangelsos-rice script: COMPLETE (--wallpaper and --wallpaper-menu implemented)
 
 Fixed:
 - kitty.conf colors (pure black base, greyscale ANSI ramp, soft-white cursor)
@@ -169,14 +169,14 @@ Status: COMPLETE ✓
 
 Checked:
 - Taskbar implementation: waybar (not a custom bar, standard Wayland bar)
-- waybar config: /overlay/webos-theme/webos-theme/files/rice/waybar/
-- Hyprland integration: on Hyprland 0.57 `webos-autostart` starts waybar from
+- waybar config: /overlay/gothangelsos-theme/gothangelsos-theme/files/rice/waybar/
+- Hyprland integration: on Hyprland 0.57 `gothangelsos-autostart` starts waybar from
   the Lua `hyprland.lua` (the compositor's `hyprland.start` hook); there is no
   `hyprland.conf` and no `exec-once = waybar` line.
 - Layerrules: blur and ignorealpha configured for waybar
 - Palette consistency: waybar/style.css matches the refined Ashen rice palette
   (the installer's `theme.rs` progress colours are intentionally separate)
-- webos-rice integration: waybar config managed by webos-rice script
+- gothangelsos-rice integration: waybar config managed by gothangelsos-rice script
 
 Fixed:
 - None needed (waybar is the bar, fully configured)
@@ -206,7 +206,7 @@ Status: CANNOT COMPLETE - Host System Incompatible
 
 Environment Analysis:
 - Host OS: CachyOS Linux (Arch-based)
-- Required: Gentoo Linux (or WEBOS_FORCE=1 override)
+- Required: Gentoo Linux (or GOTHANGELOSOS_FORCE=1 override)
 - User: brah (uid=1000, not root)
 - Sudo: Requires password (cannot install tools)
 - Disk space: 723 GB available ✓
@@ -215,7 +215,7 @@ Missing Prerequisites:
 1. Root/sudo access (password required, user must provide)
 2. squashfs-tools (pacman -S squashfs-tools) - available but not installed
 3. libisoburn (pacman -S libisoburn) - available but not installed
-4. Gentoo host or WEBOS_FORCE=1 override
+4. Gentoo host or GOTHANGELOSOS_FORCE=1 override
 
 Build System Verification:
 - All scripts: VALID ✓
@@ -224,15 +224,15 @@ Build System Verification:
 - branding/version: EXISTS ✓
 
 Why Build Cannot Proceed:
-1. WebOS is designed to build on Gentoo (uses emerge, portage, stage3)
-2. Running on CachyOS requires WEBOS_FORCE=1 (unsupported, will likely fail)
-3. Even with WEBOS_FORCE=1, needs root access for chroot operations
+1. GothAngelsOS is designed to build on Gentoo (uses emerge, portage, stage3)
+2. Running on CachyOS requires GOTHANGELOSOS_FORCE=1 (unsupported, will likely fail)
+3. Even with GOTHANGELOSOS_FORCE=1, needs root access for chroot operations
 4. Missing critical ISO tools (mksquashfs, xorriso) - cannot install without sudo
 
 Recommendation:
 To complete the build, the user must either:
 - Run on a Gentoo host with root access, OR
-- Provide sudo password to install tools and run: sudo WEBOS_FORCE=1 ./build.sh all
+- Provide sudo password to install tools and run: sudo GOTHANGELOSOS_FORCE=1 ./build.sh all
   (Note: Build will likely fail on non-Gentoo due to missing Gentoo toolchain)
 
 What Was Accomplished:
@@ -248,13 +248,13 @@ The codebase is production-ready for building on a proper Gentoo host.
 
 Host cannot build the ISO (no root, no ISO tooling), so the build is being run
 inside a privileged Gentoo stage3 container with the repo bind-mounted at
-`/WebOS`.
+`/GothAngelsOS`.
 
 Container build fixes applied so far:
 
 - `kernel/patchset.conf`: disabled unavailable 6.12 patch URLs (stock 6.12
   kernel path).
-- `config/repos.conf/arch.conf` disabled and removed from `WEBOS_OVERLAYS`.
+- `config/repos.conf/arch.conf` disabled and removed from `GOTHANGELOSOS_OVERLAYS`.
 - `ACCEPT_KEYWORDS="~amd64"`; gaming multilib `abi_x86_32` lines disabled.
 - `sys-apps/pacman` commented out of `config/sets/base`.
 - `scripts/10-bootstrap.sh` / `scripts/30-rootfs.sh`: `--keep-going`, excludes
@@ -263,13 +263,13 @@ Container build fixes applied so far:
   `https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.tar.xz`;
   `K_DEBLOB_AVAILABLE=0`; `ETYPE="sources"` added for `kernel-2.eclass`;
   overlay manifests regenerated.
-- `webos-kernel.eclass`: pass
+- `gothangelsos-kernel.eclass`: pass
   `-Wno-unterminated-string-initialization -Wno-error=unterminated-string-initialization`
   via `KCFLAGS` and disable `CONFIG_WERROR` in the fragment.  Reason: the
   chroot toolchain is **GCC 16**, which promotes new diagnostics to errors;
   kernel 6.12's ACPI 4-byte signature arrays (`"BERT"`, `"BGRT"`, …) trip
   `-Werror=unterminated-string-initialization` and abort `drivers/acpi/tables.c`.
-- `webos_merge_config()`: fixed to apply both `CONFIG_FOO=…` and
+- `gothangelsos_merge_config()`: fixed to apply both `CONFIG_FOO=…` and
   `# CONFIG_FOO is not set` lines.  Previously the "is not set" form was
   silently ignored, so options such as `CONFIG_WERROR`, `CONFIG_DEBUG_INFO`,
   `CONFIG_KALLSYMS_ALL`, `CONFIG_HZ_100/250` and `CONFIG_LOCALVERSION_AUTO`
@@ -305,11 +305,11 @@ Other fixes from the same pass:
 
 - Regenerated **all** overlay `Manifest` files; the committed EBUILD hashes were
   stale for every package (only the kernel ones were refreshed at build time).
-  This could have made `webos-theme` silently fail its `|| warn` emerge.
+  This could have made `gothangelsos-theme` silently fail its `|| warn` emerge.
 - Rice palette at this audit stage used the old near-black base and light-grey
   text with an ice-blue accent glow. This was later replaced in 1.01 by the refined greyscale
   (base `#000000`, text `#D8D8D8`, accent `#E8E8E8`, dim `#7A7A7A`, panels
-  `rgba(0,0,0,0.92)`) across `hypr/webos-colors.lua`, `waybar`, `foot`, `kitty`,
+  `rgba(0,0,0,0.92)`) across `hypr/gothangelsos-colors.lua`, `waybar`, `foot`, `kitty`,
   `gtk-3.0/4.0`, `mako`, `wofi`, `wlogout`, `konsole`, `hyprlock`,
   `docs/ARCHITECTURE.md` and `README.rice`.
 - Installer re-verified: clippy `-D warnings`, release build, tests, `--gui`,
@@ -322,12 +322,12 @@ Retry order remains: `./build.sh kernel`, then `rootfs`, then `iso`.
 
 ### Phase 7 fix — installer BDEPEND
 
-`emerge app-admin/webos-installer` failed with
+`emerge app-admin/gothangelsos-installer` failed with
 `there are no ebuilds to satisfy "virtual/rust"`.  The current Gentoo tree no
 longer carries `virtual/rust` (confirmed: no such package in the chroot tree
 and no ebuild in `::gentoo` references it).
 
-Changed `overlay/app-admin/webos-installer/webos-installer-1.0.0.ebuild`:
+Changed `overlay/app-admin/gothangelsos-installer/gothangelsos-installer-1.0.0.ebuild`:
 
 ```ebuild
 BDEPEND="|| ( dev-lang/rust-bin dev-lang/rust )"
@@ -340,7 +340,7 @@ Manifest regenerated.
 
 ### Phase 7 fix — installer distfile Manifest
 
-`emerge app-admin/webos-installer` kept failing at manifest verification with
+`emerge app-admin/gothangelsos-installer` kept failing at manifest verification with
 `Failed on BLAKE2B verification`, even though `b2sum` and `openssl` agreed on
 the tarball's digest.  Two separate defects caused this:
 
@@ -361,10 +361,10 @@ the tarball's digest.  Two separate defects caused this:
 
 `scripts/30-rootfs.sh` also now:
 
-- stages the deterministic installer tarball **before** the `@webos-installer`
-  set emerge (the set contains `app-admin/webos-installer`, so staging after it
+- stages the deterministic installer tarball **before** the `@gothangelsos-installer`
+  set emerge (the set contains `app-admin/gothangelsos-installer`, so staging after it
   validated a stale distfile against the new Manifest);
-- removes any leftover `webos-installer-*.tar.gz` and Portage's
+- removes any leftover `gothangelsos-installer-*.tar.gz` and Portage's
   `._checksum_failure_*` copy before rebuilding, so an interrupted run cannot
   poison the next one;
 - retries the installer emerge up to three times, rebuilding the tarball and
@@ -376,7 +376,7 @@ the chroot.
 ### Phase 7 — rootfs complete, corrective desktop emerge in progress
 
 - `./build.sh rootfs` finished with `rc=0` and exported
-  `build/rootfs` (~7.4 GB). `webos-installer 1.0.0` is installed in the image.
+  `build/rootfs` (~7.4 GB). `gothangelsos-installer 1.0.0` is installed in the image.
 - The initial `@desktop` set emerge failed because `kde-plasma/plasma-meta` was
   masked and the set mixed Hyprland/KDE atoms (`x11-libs/gtk+:4`, `qt6ct` block);
   as a result Hyprland/Plasma/greetd are **missing** from the exported rootfs.
@@ -391,5 +391,5 @@ the chroot.
   `www-client/firefox` excluded from this corrective pass to unblock resolution.
 
 ## Final build
-- ISO built and verified: 2026-11-12 20:01 UTC — `webos-1.01-Ashen-amd64.iso`
+- ISO built and verified: 2026-11-12 20:01 UTC — `gothangelsos-1.01-Ashen-amd64.iso`
 - See build/verify.log and build/iso-build.log

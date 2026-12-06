@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=GothAngelsOS Gamescope
+Comment=A console-style gamescope session with Steam, like a handheld
+Exec=/usr/bin/gothangelsos-session --gamescope
+TryExec=/usr/bin/gothangelsos-gaming
+Type=Application
+DesktopNames=gamescope

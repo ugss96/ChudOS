@@ -1,0 +1,915 @@
+================================================================================
+GOTHANGELOSOS - COMPLETE SOURCE / DISTRO GUIDE
+Audience: a future OpenCode instance working on the real GothAngelsOS source tree.
+Version described: GothAngelsOS 1.034 "Ashen" (ISO gothangelsos-1.034-Ashen-amd64.iso)
+================================================================================
+
+PURPOSE OF THIS FILE
+--------------------
+This is the single deep-context brief for the GothAngelsOS project. If you are handed
+the source checkout on a working GothAngelsOS machine, read this first. It explains
+what the distro is, where everything lives, which files are contract-sensitive,
+how the build and release pipeline works, what has already been fixed, what is
+still pending, and what future work (including a possible KDE Plasma X11
+addition) would touch.
+
+It is intentionally plain text so it can be read from a shell, a USB stick, or
+an installed machine without Markdown tooling. For shorter summaries see
+README.md, STATUS.md, docs/ARCHITECTURE.md, docs/BUILD.md and docs/RELEASE.md.
+For the shipped end-user/system brief see overlay/gothangelsos-theme/gothangelsos-theme/files/
+GOTHANGELOSOS-INFO.txt (installed as /usr/share/gothangelsos/GOTHANGELOSOS-INFO.txt).
+
+================================================================================
+0. CURRENT STATE AND GROUND RULES
+================================================================================
+
+Identity
+  Name:            GothAngelsOS
+  Codename:        Ashen
+  Version:         1.034 (marketing version from branding/version)
+  Full version:    1.034-Ashen
+  ID:              gothangelsos
+  Kernel:          6.12.119-gothangelsos (vanilla LTS + GothAngelsOS config fragment)
+  Init:            OpenRC + elogind (no systemd)
+  Desktop:         Hyprland (Wayland) with the Ashen greyscale rice
+  Greeter:         SDDM
+  Arch:            amd64 (ABI_X86="64", x86-64-v3 baseline)
+  ISO:             gothangelsos-1.034-Ashen-amd64.iso
+  Upstream:        https://github.com/ugss96/GothAngelsOS
+  Maintainer acct: ugss96
+
+Release state at the time this guide was written
+  - v1.021 source is frozen, committed and pushed to origin/main at 49829b6;
+    documentation-only follow-up at 668079b.
+  - v1.01 is historical; do not overwrite/republish it.
+  - The regression gate scripts/50-check.sh passes with 0 problems (206 checks).
+  - Rootfs rebuild was in progress; ISO build, Ventoy copy and GitHub v1.021
+    publication were the remaining release steps. Check STATUS.md for live state.
+
+Hard constraints (NEVER violate these)
+  1. Binary-first Portage via --getbinpkg and the Gentoo x86-64-v3 binhost.
+  2. NEVER use -G, -K, --getbinpkgonly or --binpkg-respect-use=n.
+     --fast uses --binpkg-changed-deps=n plus --binpkg-respect-use=y.
+  3. Power actions are loginctl-only. The Waybar power widget glyph is exactly
+     ⏻ , tooltip exactly:
+     "Power — open session menu (reboot, shut down, suspend)"
+     and on-click is exactly "wlogout".
+  4. Stats must show real RAM used/total and every CPU core as "c0 2% 53C".
+  5. Music dropdown: compact 340x340 square, lightly frosted Spotify cover,
+     spinning vinyl with the cover as its centre label, pure black/white text,
+     flat outline-free buttons and bars, bold top-left title/artist (long
+     titles wrap to two lines instead of being cut off), elapsed/total
+     progress bar with flat controls beneath it, a slim outline-free Spotify
+     volume fader on the right edge, outside-click dismissal, and
+     GtkLayerShell-0.1 before 1.0. Dragging the seek previews it and seeks on
+     release; volume applies continuously while dragging. The Waybar pill is
+     centred on its own and shows only icon/title/artist, never track time.
+     No audio visualizer is installed.
+  6. Installed systems receive features through `sudo gothangelsos-update`; overlay
+     main must be pushed BEFORE building/publishing an ISO.
+  7. Never shut the machine down as part of a release. Leave it powered on.
+
+If you change a contract-sensitive file, update scripts/50-check.sh and rerun it.
+
+================================================================================
+1. REPOSITORY MAP (top level)
+================================================================================
+
+/home/brah/GothAngelsOS/                    working checkout (branch main)
+├── build.sh                           top-level build entry point
+│                                      usage: ./build.sh all|fetch|bootstrap|
+│                                      kernel|rootfs|iso|clean|distclean|status
+├── Makefile                           convenience wrappers (make iso, lint, ...)
+├── README.md                          user-facing overview and quick links
+├── STATUS.md                          live build/release status; read first
+├── ROADMAP.md                         completed/planned feature roadmap
+├── AUDIT.md, AUDIT_FINAL_REPORT.md    historical audit evidence
+├── LICENSE                            project license
+├── branding/                          identity files (see §2)
+├── config/                            Portage configuration injected into chroot
+├── desktop -> overlay/gothangelsos-theme/gothangelsos-theme/files/rice
+│                                      symlink: rice has one source of truth
+├── docs/                              architecture, build, release docs (see §3)
+├── installer/                         Rust installer crate (see §4)
+├── kernel/                            kernel metadata/patches (see §5)
+├── livecd/                            live-medium overlay (see §6)
+├── overlay/                           the ::gothangelsos Gentoo overlay (see §7)
+├── scripts/                           build pipeline stages (see §8)
+├── assets/                            logo PNG sources
+├── .post-iso.sh                       post-ISO helper
+├── setup-container-build.sh           container bootstrap/helper script
+
+Build outputs (not source, do not hand-edit)
+  build/downloads/                     stage3, portage snapshot, checksums
+  build/cache/kernel-patches/          resolved patch series, INDEX, .lock
+  build/cache/repos/                   cloned guru/hyproverlay/steam-overlay
+  build/chroot/                        active build chroot (32G on this machine)
+  build/chroot.backup/                 restored good chroot used for v1.021 builds
+  build/rootfs/                        exported installable system
+  build/live-root/                     rootfs + livecd/ before squashfs
+  build/iso-staging/                   ISO tree passed to grub-mkrescue
+  build/gothangelsos-*.iso                    historical/current ISO artifacts
+  build/v102-rootfs.log/.rc            current rootfs stage log and exit code
+  build/v102-iso.log/.rc               current ISO stage log and exit code
+
+Maintainer-machine context (outside the repo)
+  /home/brah/release-v102.sh           final release script for v1.021
+  /dev/sdc1, label Ventoy               USB target
+  /run/media/brah/Ventoy               Ventoy mountpoint (exFAT)
+  docker container gothangelsos-build          build container; root is /gothangelsos
+  GitHub repo ugss96/GothAngelsOS              releases v1.0, v1.01; v1.021 to publish
+
+================================================================================
+2. BRANDING / IDENTITY FILES
+================================================================================
+
+branding/version
+  The single source of version truth. Contains GOTHANGELOSOS_NAME, GOTHANGELOSOS_CODENAME,
+  GOTHANGELOSOS_VERSION, GOTHANGELOSOS_VERSION_FULL, GOTHANGELOSOS_ID, GOTHANGELOSOS_HOME, GOTHANGELOSOS_KERNEL_SERIES.
+  Do not hard-code 1.01 anywhere; all identity checks expect 1.034.
+
+branding/os-release
+  ID=gothangelsos, NAME="GothAngelsOS", PRETTY_NAME="GothAngelsOS 1.034 (Ashen)", ANSI_COLOR greyscale
+  (ANSI_COLOR="38;2;216;216;216"). Installer/kcm/docs mirror this.
+
+branding/issue, branding/lsb-release
+  Console/login banners; both carry 1.034.
+
+branding/logo.svg, gothangelsos-logo.png, gothangelsos-logo-512.png, wallpaper.png
+  Artwork. The rice uses /usr/share/gothangelsos/logo.svg (the 512x512 cobweb mark),
+  NOT the wallpaper SVG, which is a black rectangle and made hyprlock/KDE About
+  draw an invisible square.
+
+config/make.conf
+  Shipped /etc/portage/make.conf. x86-64-v3 COMMON_FLAGS/CFLAGS/CXXFLAGS and
+  RUSTFLAGS, MAKEOPTS=-j16 -l24, EMERGE_DEFAULT_OPTS includes --getbinpkg,
+  FEATURES with parallel-fetch/parallel-install/split-log, gaming USE flags,
+  CPU_FLAGS_X86 without AVX-512 (stale AVX-512 caused NumPy SIGILL in waypaper),
+  ABI_X86="64", ACCEPT_KEYWORDS="~amd64", GOTHANGELOSOS_OS/GOTHANGELOSOS_VERSION markers.
+  This file must not contain forbidden binary flags.
+
+config/binrepos.conf/gentoo.conf
+  Pins https://distfiles.gentoo.org/releases/amd64/binpackages/23.0/x86-64-v3
+  at /var/cache/binhost/gentoo with verify-signature=true.
+
+config/repos.conf/{gentoo,gothangelsos,guru,hyproverlay,steam-overlay}.conf
+  Repository priorities: gothangelsos(100) > gentoo(-1000) > third-party(-2000).
+  The GothAngelsOS overlay is a local repo at /usr/local/portage/gothangelsos with
+  auto-sync=no; that is why gothangelsos-update refetches it from GitHub main.
+
+config/sets/{base,desktop,gaming,plasma,gothangelsos-installer}
+  Build-time @sets mirrored by metapackages. @plasma is opt-in only.
+
+config/world
+  Base world file installed into the chroot.
+
+config/package.use/{00-global,gaming}
+  Per-package USE tuning, e.g. kde-frameworks/kconfig-6.32.0 qml.
+config/package.mask/00-gothangelsos
+  Masks systemd and unwanted packages.
+config/package.accept_keywords/{00-gothangelsos,gothangelsos}
+  Testing keywords for fast-moving desktop/gaming packages.
+config/package.license/00-gothangelsos
+  License policy.
+config/env/*
+  Package-specific environment (ananicy-cpp, nss-mdns).
+
+overlay/profiles/default/linux/{amd64,arm64}/gothangelsos/
+  eapi, parent, make.defaults, use.mask, profiles.desc, repo_name, categories.
+  make.defaults repeats key policy: elogind/-systemd, wayland+X, gaming USE,
+  -dist-kernel, ABI_X86=64, GRUB_PLATFORMS="efi-64 pc", L10N/LINGUAS=en.
+  amd64 make.defaults carries GOTHANGELOSOS_VERSION=1.034.
+
+overlay/gothangelsos-theme/gothangelsos-theme/files/system/xdg/kcm-about-distrorc
+  KDE About dialog branding; carries 1.034.
+
+installer/src/main.rs also carries version identity (installer-facing).
+
+================================================================================
+3. DOCS
+================================================================================
+
+docs/ARCHITECTURE.md
+  Best overview of principles, layers, kernel, installer, rice, ISO, boot flows
+  and design decisions. Read after this file.
+
+docs/BUILD.md
+  Full stage-by-stage build walkthrough, environment knobs, troubleshooting,
+  repo table, and what lands in each build/ directory.
+
+docs/RELEASE.md
+  Release checklist: versioning, verification, smoke tests, checksums,
+  reproducibility notes, tagging, and shipping updates to installed machines.
+
+docs/MAINTENANCE.txt
+  Long-form maintenance notes.
+
+docs/RELEASE.md + docs/releases/v1.0.md, v1.01.md, v1.022.md, v1.03.md,
+  docs/releases/v1.034.md
+  v1.034.md is the current ISO release notes and names the v1.034 assets.
+  v1.03.md describes the previous ISO; v1.03.1/.2/.3 are source-only kernel
+  and boot-chain patch notes. v1.01.md and v1.022.md are historical.
+
+docs/FIXLOG-v1.01.txt was deliberately deleted: it made false post-release
+claims. Do not recreate it.
+
+GOTHANGELOSOS-INFO.txt (in overlay/gothangelsos-theme/gothangelsos-theme/files/)
+  Shipped system brief, installed to /usr/share/gothangelsos/GOTHANGELOSOS-INFO.txt. Contains
+  "WHAT CHANGED IN 1.034", power restoration, per-core CPU details, binary-first
+  updater guidance, ".gothangelsos-orig" backup suffix, and maintainer workflow.
+  Keep it in sync with source changes.
+
+This file: docs/GOTHANGELOSOS-COMPLETE-GUIDE.txt
+  Deep source/distro brief; keep it updated when architecture changes.
+
+================================================================================
+4. INSTALLER (Rust crate)
+================================================================================
+
+Location: installer/ (crate gothangelsos-installer, version 1.0.0)
+Build:    make -C installer release  (or installer/target/release/gothangelsos-installer)
+Deps:     vendored in installer/vendor/; installer/.cargo enforces offline.
+Offline:  ebuild builds with CARGO_NET_OFFLINE=true, --locked.
+
+Source map
+  installer/src/main.rs        argument parsing, terminal setup, event loop
+  installer/src/app.rs         wizard state, key handling, install worker thread;
+                               INSTALL_STAGES (13 labels) and stage-count logic
+  installer/src/ui.rs          ratatui rendering (pure functions of App)
+  installer/src/gui.rs         windowed/egui installer front-end
+  installer/src/theme.rs       Ashen palette for ratatui + egui; progress colours
+  installer/src/config.rs      InstallConfig, Profile enum, validation
+  installer/src/disk.rs        disk enumeration, firmware detection, partitions
+  installer/src/rootfs.rs      locate/mount the system to install
+  installer/src/install.rs     the install recipe and generated chroot script
+  installer/src/bootloader.rs  GRUB install and kernel command line
+  installer/src/exec.rs        command runner, logging, UI progress reporting
+
+Profiles (installer/src/config.rs)
+  Full    = "GothAngelsOS — Hyprland + gaming" (default)
+  Plasma  = "KDE Plasma + gaming" (currently Wayland)
+  Minimal = minimal/no desktop
+  Profile chooses the SDDM session .desktop name: gothangelsos.desktop for Full,
+  plasma.desktop for Plasma. The installer links only that session into
+  /usr/share/gothangelsos/sessions/{wayland,x11}, so SDDM shows one option. Both
+  session directories and SDDM [Wayland]/[X11] SessionDir settings are already
+  created in install.rs, which matters for the possible X11 work in §14.
+
+13 truthful stages (installer/src/app.rs)
+  Preparing, Partitioning, Encrypting, Creating filesystems, Mounting,
+  Fixing filesystem ownership, Copying the system, Writing /etc/fstab,
+  Configuring the system, Building the initramfs, Installing the bootloader,
+  Recording the install, Unmounting.
+  Stage count subtracts one when Encryption::None. The label order matches the
+  actual r.phase(...) emission order; do not reorder it to match an older idea.
+
+Install recipe highlights (installer/src/install.rs)
+  - rsync -aHAX --numeric-ids --one-file-system with pseudofs exclusions;
+    setuid/setgid preserved (no recursive chown that strips bits).
+  - btrfs subvolumes @ @home @snapshots @cache @log @tmp, zstd:1 mount options.
+  - rootflags=subvol=@ is mandatory in GRUB for btrfs.
+  - Optional LUKS2 opened as gothangelsos_crypt; dracut adds crypt/dm/btrfs modules.
+  - User groups ensured: wheel,audio,video,render,input,plugdev,gamemode,usb,kvm,seat.
+  - 32-char /etc/machine-id and /var/lib/dbus/machine-id symlink verified.
+  - Live glue removed: /etc/inittab.gothangelsos-orig restored; /etc/gothangelsos-live deleted.
+  - Gaming toggle off removes gothangelsos-gaming packages plus wine/protontricks/
+    vkd3d/tools and writes /etc/gothangelsos/gaming-not-installed.txt.
+  - Steam wording is honest: "Steam (Flatpak fallback)" in app.rs,
+    "Steam as a Flatpak fallback" in config.rs; Flatpak fallback recorded in
+    install.rs. Native Steam is impossible with ABI_X86=64.
+  - Non-Plasma profiles unmerge Plasma packages except the keep-list
+    {systemsettings, breeze}, remove plasma.desktop, and install qt6ct/breeze/
+    konsole. Plasma profile emerges @plasma and removes qt6ct (conflict).
+  - Assertions fail loudly if Plasma presence does not match the chosen profile.
+
+Installer ebuild
+  overlay/app-admin/gothangelsos-installer/gothangelsos-installer-1.0.0.ebuild
+  Manifest + metadata.xml present. Installer tarball is staged before emerge.
+
+================================================================================
+5. KERNEL
+================================================================================
+
+kernel/patchset.conf
+  Pipe-delimited name|url|sha256|target-series|description. Entries with sha256
+  "auto" are pinned in place on first fetch; an existing pin mismatch is fatal.
+  For 6.12 all patch entries are commented out (upstream URLs unavailable), so
+  the image ships stock LTS + the GothAngelsOS fragment. CONFIG_SCHED_BORE and
+  CONFIG_TCP_CONG_BBR3 in the fragment are harmless if the tree lacks them.
+
+kernel/fetch-patches.sh
+  Downloads and verifies patches into build/cache/kernel-patches/ with series,
+  INDEX and .lock. --verify rechecks pins without downloading.
+
+kernel/gothangelsos-fragment.config -> overlay/sys-kernel/gothangelsos-kernel/files/gothangelsos-fragment.config
+  Symlink; the fragment lives with the ebuild that consumes it.
+  Sets CONFIG_LOCALVERSION="-gothangelsos", CONFIG_HZ=1000, CONFIG_PREEMPT_DYNAMIC=y,
+  CONFIG_SCHED_CLASS_EXT=y, CONFIG_SCHED_BORE=y, desktop/gaming knobs.
+
+overlay/eclass/gothangelsos-kernel.eclass
+  gothangelsos_apply_patchset, gothangelsos_merge_config (strict CONFIG_* replacement),
+  gothangelsos_kernel_make, gothangelsos_kernel_release, gothangelsos_kernel_install.
+
+overlay/sys-kernel/gothangelsos-kernel/gothangelsos-kernel-6.12.119.ebuild
+  Builds/installs vmlinuz, modules and a header tree; writes a fragment stamp
+  via newins to /boot/gothangelsos-fragment.sha256 so scripts/20-kernel.sh can detect
+  config changes and rebuild deterministically. Do not replace newins with a
+  raw ${ED}/boot write.
+
+overlay/sys-kernel/gothangelsos-kernel-sources/gothangelsos-kernel-sources-6.12.119.ebuild
+  Ships patched tree under the stable /usr/src/linux-6.12 path plus the fragment.
+
+overlay/virtual/linux-sources/linux-sources-3-r9.ebuild
+  Virtual provider; we do not use dist-kernels.
+
+scripts/20-kernel.sh
+  Refreshes overlay in chroot, drops patch series into /var/cache/gothangelsos/patches,
+  runs egencache, regenerates kernel Manifests, emerges sources + kernel, writes
+  build/.kernel-release.
+
+================================================================================
+6. LIVE MEDIUM / ISO
+================================================================================
+
+livecd/boot/grub/grub.cfg
+  GRUB template for the hybrid BIOS+UEFI image. @VOLID@ and @VERSION_FULL@
+  are substituted by scripts/40-iso.sh.
+
+livecd/etc/conf.d/agetty.tty1
+livecd/etc/profile.d/99-gothangelsos-live.sh
+livecd/etc/gothangelsos-live
+livecd/usr/local/bin/gothangelsos-live-session
+  Live root autologin and menu. Both agetty and sysvinit /etc/inittab paths are
+  covered; inittab is backed up as /etc/inittab.gothangelsos-orig.
+  Safety: live glue checks for /etc/gothangelsos-live so it can never take over an
+  installed system. The installer removes the marker and restores inittab.
+
+scripts/40-iso.sh
+  1. kernel -> /boot/vmlinuz-gothangelsos
+  2. dracut initramfs with dmsquash-live + pollcdrom
+  3. build/live-root = build/rootfs + livecd/
+  4. mksquashfs zstd, 1 MiB blocks -> /live/gothangelsos.squashfs
+  5. writes /gothangelsos/version, substitutes GRUB template variables
+  6. grub-mkrescue -> build/gothangelsos-1.034-Ashen-amd64.iso + .sha256
+  It normalizes ownership without stripping setuid/setgid bits.
+
+Boot flow (live)
+  firmware -> GRUB -> vmlinuz-gothangelsos + initramfs -> dmsquash-live mounts
+  /live/gothangelsos.squashfs at /run/initramfs/live -> OpenRC -> tty1 root autologin
+  -> gothangelsos-live-session -> gothangelsos-installer.
+
+Boot flow (installed)
+  firmware -> GRUB -> vmlinuz-6.12.119-gothangelsos -> root=UUID=... [LUKS]
+  rootflags=subvol=@ -> OpenRC -> SDDM -> gothangelsos-session -> Hyprland.
+
+================================================================================
+7. OVERLAY ::gothangelsos (complete map)
+================================================================================
+
+overlay/metadata/layout.conf, overlay/profiles/*
+  Repo metadata, categories, repo_name, amd64/arm64 gothangelsos profiles.
+
+overlay/eclass/gothangelsos-kernel.eclass
+  Shared kernel helpers (see §5).
+
+overlay/sys-kernel/gothangelsos-kernel/, gothangelsos-kernel-sources/
+  Kernel ebuilds, files/gothangelsos-fragment.config, metadata.xml, Manifest.
+
+overlay/virtual/linux-sources/
+  Virtual linux-sources provider.
+
+overlay/gothangelsos-base/gothangelsos-base/gothangelsos-base-1.0.ebuild
+  Base metapackage: OpenRC, NetworkManager, core services.
+
+overlay/gothangelsos-desktop/gothangelsos-desktop/gothangelsos-desktop-1.0.ebuild
+  Desktop metapackage: Hyprland, SDDM, Waybar, wlogout, portals, fonts,
+  Pipewire, Kvantum, Qt6ct, etc. IUSE bluetooth,browser. Does NOT pull Plasma.
+  Keeps gothangelsos-theme as RDEPEND.
+
+overlay/gothangelsos-gaming/gothangelsos-gaming/gothangelsos-gaming-1.0.ebuild
+  Gaming metapackage: gamescope, gamemode, MangoHud, tools; native Steam is
+  excluded by ABI_X86=64 and documented as Flatpak fallback.
+
+overlay/app-admin/gothangelsos-installer/
+  gothangelsos-installer-1.0.0.ebuild, Manifest, metadata.xml.
+
+overlay/sys-apps/pacman/
+  Locally packaged pacman-6.0.1 + files/pacman.conf. Application package manager
+  using Arch core/extra/multilib for "install apps, don't compile them".
+
+overlay/gothangelsos-theme/gothangelsos-theme/
+  The rice and every GothAngelsOS helper. Multiple revisions exist:
+    gothangelsos-theme-1.0.ebuild       original
+    gothangelsos-theme-1.0-r1.ebuild    historical installed version on v1.01 systems
+    gothangelsos-theme-1.0-r2/r3.ebuild remote history, harmless
+    gothangelsos-theme-1.0-r53.ebuild   CURRENT; pins live volume drag, guarded
+                                  and hidden Spotify-only spectrum, r53
+  r53 RDEPEND includes gui-libs/gtk-layer-shell[introspection], pycairo, pillow,
+  jq, brightnessctl, grim/slurp/wdisplays/swaybg/waypaper, playerctl, fonts,
+  chafa, libnotify, and librsvg||imagemagick. r53 installs the rice, dotfiles
+  profiles, system fallbacks, session files, and all /usr/bin/gothangelsos-* helpers.
+  r53 also makes gothangelsos-rice restore Firefox XDG defaults, so gothangelsos-update fixes
+  the default browser without overwriting custom Discord/Mornye handlers.
+  pkg_postinst calls gothangelsos-wallpaper and gothangelsos-rice --system (with backups).
+
+  files/GOTHANGELOSOS-INFO.txt
+    Shipped guide at /usr/share/gothangelsos/GOTHANGELOSOS-INFO.txt.
+
+  files/rice/ (also reachable via the top-level desktop symlink)
+    hypr/hyprland.lua             Hyprland 0.57 Lua config (hyprland.conf is gone)
+    hypr/gothangelsos-colors.lua         Ashen palette for Hyprland
+    hypr/hypridle.conf            DPMS via Lua hl.dispatch(hl.dsp.dpms(...));
+                                  hyprlock --grace 0 --no-fade-in; backlight-only
+                                  dim guarded by /sys/class/backlight. Never use
+                                  `hyprctl dispatch dpms` or dim keyboard LEDs.
+    hypr/hyprlock.conf            escape '#' as '##' in Pango markup:
+                                  foreground="##7A7A7A"; no obsolete grace/
+                                  no_fade_in keys (those are CLI flags now).
+    hypr/hyprpaper.conf, hyprsunset.conf
+    waybar/config.jsonc           ipc:false; clickable workspace boxes; mpris
+                                  pill; right modules include custom/update and
+                                  end with custom/power. Power contract:
+                                    "format": "⏻"
+                                    "tooltip": "Power — open session menu (reboot, shut down, suspend)"
+                                    "on-click": "wlogout"
+    waybar/style.css              #custom-power styling; near-opaque greyscale
+    gothangelsos-update-indicator      custom/update badge; counts [binary/[ebuild
+                                  lines and launches manual gothangelsos-update on click.
+    waybar/scripts/gamemode.sh
+    wlogout/layout                loginctl-only actions: loginctl suspend,
+                                  hibernate, reboot, poweroff. No systemctl.
+    wlogout/style.css
+    wofi/config, wofi/style.css
+    mako/config, kitty/kitty.conf, foot/foot.ini, fish/*
+    gtk-3.0/*, gtk-4.0/*, qt5ct/*, qt6ct/*, kvantum/*, konsole/*, plasma/*
+    color-schemes/DeepBlack.colors
+    fastfetch/fastfetch.json, gothangelsos-logo.png, gothangelsos.txt
+    wallpapers/*                  logo SVG and dark/light wallpapers
+    README.rice
+
+  files/dotfiles/
+    mono/{waybar,kitty,mako}      selectable mono profile; its waybar config also
+                                  has the ⏻ power widget and ipc:false.
+    minimal/waybar/*, jakoolit/waybar/*
+    gothangelsos-dotfiles lets the user choose a profile. The old mono config hash
+    2b3fc6c9c3f0d46bcebebdff9787054cf117e6cba2936505a19ba3de6e978081 is pinned
+    in gothangelsos-rice so a legacy mono install gets migrated, not overwritten.
+
+  files/system/ helpers (all installed to /usr/bin unless noted)
+    gothangelsos-menu              curated wofi launcher (Super+D / Super+R)
+    gothangelsos-music             GTK3/gtk-layer-shell now-playing dropdown.
+                            PANEL_SIZE=340, TOP_GAP=100, cover lightly frosted
+                            via GaussianBlur(radius=2.5) at full brightness
+                            with a 0.06 dark overlay. VinylVisualizer draws a
+                            rotating vinyl with the cached cover as its centre
+                            label; no audio capture at all. art_is_light()
+                            selects pure black or white text, buttons, progress
+                            and volume bars; all controls are flat, with no
+                            glow, outline or button box. Playback buttons sit
+                            below the elapsed/total bar, with a slim
+                            vertical volume fader that changes level live.
+                            Spotify-only MPRIS/volume,
+                            outside-click catcher, GtkLayerShell 0.1->1.0
+                            fallback, set_namespace(window,"gothangelsos-music").
+                            run_quiet(["hyprctl","seterror","disable"]) at start.
+    gothangelsos-stats             GTK3/gtk-layer-shell per-core monitor.
+                            read_core_ids(), ram_details(), core_temperatures();
+                            output line "c%d   %d%% %s"; outside-click catcher;
+                            GtkLayerShell 0.1->1.0 fallback; margin TOP 100.
+    gothangelsos-rice              rice/dotfile/system applicator + doctor.
+                            Modes: --user, --system, --doctor, --toggle-panel.
+                            migrate_legacy_waybar() backs up old config once
+                            (suffix .gothangelsos-orig) and migrates known mono hash.
+    gothangelsos-update            one-command updater (see §10)
+    gothangelsos-session           exports env and launches Hyprland with the Lua rice
+    gothangelsos-autostart, gothangelsos-rice-autostart.desktop
+    gothangelsos-portals           xdg-desktop-portal + polkit agent for Wayland
+    gothangelsos-wallpaper         generates wallpapers with rsvg-convert/magick
+    gothangelsos-shot              grim/slurp screenshots (region/window/output)
+    gothangelsos-fastfetch, bashrc.d-gothangelsos-fastfetch.bash, zshrc-gothangelsos-fastfetch,
+    fish-conf-gothangelsos.fish    terminal card (16x16 chafa logo, ten modules)
+    gothangelsos-chafa-logo        fixed 16x16 cobweb logo renderer
+    gothangelsos-gaming            gamescope/gamemode launcher
+    gothangelsos-plasma-setup      applies DeepBlack scheme/wallpaper in Plasma
+    gothangelsos-plasma-setup.desktop
+    gothangelsos-settings, gothangelsos-settings.desktop
+    gothangelsos-shell, gothangelsos.desktop, gothangelsos-gamescope.desktop
+    gothangelsos-refresh           pins 170 Hz by default and persists/restores monitor modes
+    sddm-gothangelsos.conf, local.d-gothangelsos.start, environment.d-gothangelsos.conf,
+    profile.d-gothangelsos.sh, locale.conf, waypaper-config.ini, icons-default/*,
+    desktop-overrides/*     system fallbacks written by gothangelsos-rice --system
+    xdg-desktop-portal/*.conf, xdg/kcm-about-distrorc
+
+================================================================================
+8. BUILD PIPELINE (scripts/)
+================================================================================
+
+scripts/lib/common.sh
+  Shared env defaults (GOTHANGELOSOS_ROOT, GOTHANGELOSOS_ARCH, GOTHANGELOSOS_JOBS, GOTHANGELOSOS_BUILD_DIR,
+  mirrors, kernel series), logging helpers, host checks, chroot helpers,
+  mount/unmount EXIT traps.
+
+scripts/lib/mkmanifest.sh
+  Regenerates overlay Manifests with hex BLAKE2B/SHA512 digests. Never commit
+  base64-looking EBUILD/MISC digests; 50-check.sh rejects them.
+
+scripts/00-fetch.sh
+  Downloads stage3 + portage snapshot, verifies sidecars, fetches kernel
+  patchset, shallow-clones third-party overlays, runs installer/vendor.sh.
+
+scripts/10-bootstrap.sh
+  Unpacks stage3 into build/chroot, installs config/, copies overlay to
+  /usr/local/portage/gothangelsos, materializes third-party repos, selects profile,
+  emerges @world.
+
+scripts/20-kernel.sh
+  See §5. Checks /boot/gothangelsos-fragment.sha256 before rebuilding.
+
+scripts/30-rootfs.sh
+  Refreshes overlay/sets in chroot; emerge @base @desktop @gaming
+  @gothangelsos-installer; stages installer tarball; builds installer offline;
+  installs branding; unmerge+remerge gothangelsos-theme (same-version edits need a
+  forced reinstall); pins THEME_EBUILD="gothangelsos-theme-1.0-r53.ebuild"; applies
+  rice; rsyncs chroot -> build/rootfs excluding pseudofs/cache/src trees.
+  Reuses build/chroot.backup on this machine for fast v1.021 rebuilds.
+
+scripts/40-iso.sh
+  See §6. Ownership normalization preserves setuid bits.
+
+scripts/50-check.sh
+  Consolidated 15-section regression gate. Current run: 0 problems, 206 ok.
+  Sections:
+   1 overlay Manifest/metadata presence
+   2 branding consistency
+   3 kernel patchset pinned
+   4 installer crate parses
+   5 bash -n on all first-party scripts
+   6 core rice files exist
+   7 v1.01 regressions (CPU_FLAGS, overlays shipped, kconfig[qml])
+   8 binary-package updater, logind power, ⏻ widget, detailed stats
+   9 v1.034 identity, GOTHANGELOSOS-INFO.txt, release notes
+  10 power widget in both Waybar profiles + mono migration
+  11 hyprlock/hypridle/DPMS/backlight fixes
+  12 theme ebuild revision and rootfs pin
+  13 binary-first updater controls, forbidden-flag sweep
+  14 music/stats dropdown details and python syntax
+  15 installer, Manifest hex, kernel stamp, cargo check --offline
+
+setup-container-build.sh
+  Container helper. Uses generic /gothangelsos container paths, not hard-coded
+  maintainer paths. Also uses compgen ISO glob.
+
+Other verification commands used during v1.021 integration
+  bash -n ... ; python3 -m py_compile gothangelsos-music gothangelsos-stats ;
+  JSONC parse both waybar configs (ipc false, power last, glyph/click) ;
+  forbidden sweep for --binpkg-respect-use=n|--getbinpkgonly|-G|-K ;
+  git diff --check ; cd installer && cargo check --offline.
+
+================================================================================
+9. DESKTOP CONTRACT - RICE, POWER, NOTIFICATIONS, STATS, MUSIC
+================================================================================
+
+Hyprland config
+  Hyprland 0.57 reads ~/.config/hypr/hyprland.lua and ignores hyprland.conf.
+  hyprland.conf was removed; hyprland.lua + gothangelsos-colors.lua are authoritative.
+  Key highlights: Super+Q kitty, Super+Shift+Return foot, Super+C close,
+  Super+D/R gothangelsos-menu, Super+M gothangelsos-music --toggle, Super+Shift+S snip,
+  Super+Escape hyprlock, Super+P toggle panel, media keys via wpctl/playerctl,
+  brightness keys via brightnessctl.
+
+Power (contract-sensitive)
+  Waybar right modules end in custom/power in BOTH rice and mono profiles.
+  Exact glyph: ⏻
+  Exact tooltip: Power — open session menu (reboot, shut down, suspend)
+  Exact on-click: wlogout
+  wlogout/layout uses loginctl suspend/hibernate/reboot/poweroff only.
+  ipc:false is set in both Waybar configs so IPC cannot corrupt the widget.
+  #custom-power styled in both CSS files.
+
+Lock/idle
+  hypridle lock_cmd: hyprlock --grace 0 --no-fade-in
+  DPMS off/on: hyprctl eval 'hl.dispatch(hl.dsp.dpms({ action = "off"/"on" }))'
+  Dim: only if /sys/class/backlight exists, and brightnessctl -c backlight.
+  hyprlock Pango colour uses ##7A7A7A; obsolete grace/no_fade_in keys removed.
+
+Legacy migration
+  gothangelsos-rice migrate_legacy_waybar() detects the known old mono config hash,
+  backs it up once with .gothangelsos-orig, then writes the new config with the power
+  widget. User edits are never silently destroyed.
+
+Stats
+  gothangelsos-stats shows actual RAM used/total (not cached math) and every CPU core
+  with usage and temp like "c0 2% 53C". Thermal fallback via thermal_temp().
+
+Music
+  gothangelsos-music is a 340x340 GTK layer-shell square under the bar. Spotify cover
+  art is lightly frosted (blur 2.5, full brightness) and also becomes the
+  rotating label of a Cairo-drawn vinyl. art_is_light() picks pure black or
+  white text, buttons and bars; no glows, outlines or button boxes.
+  Playback buttons sit under the elapsed/total bar and a slim vertical
+  volume fader on the right edge applies changes live while dragging. The Waybar spectrum only
+  appears while Spotify plays. The Waybar pill lists only title and
+  artist. Outside clicks are dismissed by a full-screen transparent catcher.
+  GtkLayerShell 0.1 is requested before 1.0.
+
+================================================================================
+10. UPDATER AND DELIVERY TO INSTALLED SYSTEMS
+================================================================================
+
+overlay/gothangelsos-theme/gothangelsos-theme/files/system/gothangelsos-update (installed /usr/bin/gothangelsos-update)
+  VERSION=1.034, log /var/log/gothangelsos-update.log.
+  Steps:
+    [0/8] --no-compile preflight (pretend with --getbinpkg; abort if source builds)
+    [1/8] sync repos + refresh GothAngelsOS overlay from GitHub main tarball
+    [2/8] @world update (dry run for --check), reports binpkg vs source counts
+    [3/8] config file updates
+    [4/8] depclean (retired Vesktop entries also removed from custom sets)
+    [5/8] Flatpak update
+    [6/8] re-apply rice
+    [7/8] kernel + GRUB
+    [8/8] health check and reboot recommendation ("reboot with: loginctl reboot")
+
+Flags:
+  --check             dry run only
+  --fast/--fast-binpkg adds --binpkg-changed-deps=n, keeps --binpkg-respect-use=y
+  --strict-use/--respect-use adds --binpkg-respect-use=y --binpkg-changed-deps=y
+  --buildpkg          cache source builds locally
+  --no-compile        abort before any change if a source build is needed
+  --yes, --no-sync, --no-flatpak, --no-depclean, --no-kernel, --quiet
+
+Forbidden flags must never appear: -G, -K, --getbinpkgonly,
+--binpkg-respect-use=n. If a stock binpkg's USE flags do not match, Portage
+falls back to source (allowed), or --no-compile stops cleanly. We do not force
+binary-only because that would reinstall hundreds of packages.
+
+Delivery path
+  Commit/push source to origin/main first. gothangelsos-update downloads
+  https://github.com/ugss96/GothAngelsOS/archive/refs/heads/main.tar.gz and replaces
+  /usr/local/portage/gothangelsos. The current theme revision then reaches installed systems
+  on their next `sudo gothangelsos-update`. r1 stayed historical; remote r2/r3 are
+  harmless. Rootfs pins r53 via scripts/30-rootfs.sh.
+
+Release gate for binary-first behavior
+  /home/brah/release-v102.sh runs `gothangelsos-update --check` and
+  `gothangelsos-update --fast --check` inside the rebuilt chroot, rejects dependency
+  errors and reports binary/source plan counts. Source fallback is allowed by
+  design; `gothangelsos-update --no-compile` is the user-facing way to refuse it.
+
+================================================================================
+11. RELEASE / PUBLICATION FLOW
+================================================================================
+
+Preconditions
+  - origin/main contains the final source (49829b6 for v1.021).
+  - scripts/50-check.sh = 0 problems; bash -n, py_compile, JSONC parse,
+    forbidden-flag sweep, git diff --check, cargo check --offline all pass.
+  - Rootfs stage rc=0 and log contains "rootfs exported".
+  - ISO /gothangelsos/version contains GOTHANGELOSOS_VERSION=1.034-Ashen,
+    GOTHANGELOSOS_KERNEL=6.12.119-gothangelsos, GOTHANGELOSOS_BUILD=<today>.
+
+/home/brah/release-v102.sh
+  Final gate. It verifies rootfs packages/helpers/overlays/theme r53, syncs the
+  installed GOTHANGELOSOS-INFO.txt and Waybar fallbacks, verifies binary-first config,
+  runs runtime checks in the chroot (emerge --pretend --getbinpkg vim,
+  waypaper --help, gothangelsos-update --check/--fast --check, stats module import),
+  builds the ISO, verifies version/sha256, copies to Ventoy, splits assets,
+  creates/updates GitHub v1.034 as Latest, and never shuts down.
+
+Ventoy
+  Device /dev/sdc1, label Ventoy, mount /run/media/brah/Ventoy (exFAT).
+  Keep cachyos-desktop-linux-260809.iso. Write gothangelsos-1.034-Ashen-amd64.iso and
+  gothangelsos-version.txt with ISO name + SHA256. Historical v1.01 sha256:
+  e8351089a4aaefe0d1d4afa11f2d939f94d54bc5979fabfa0355bf77157f3d90
+
+GitHub
+  Repo ugss96/GothAngelsOS, tag/release v1.034, title GothAngelsOS 1.034 "Ashen".
+  Assets: README.txt, SHA256SUMS.txt, and split parts
+  gothangelsos-1.034-Ashen-amd64.iso.part-00, -01, ... (PART_SIZE=2086666240).
+  Linux/macOS: cat gothangelsos-1.034-Ashen-amd64.iso.part-* > gothangelsos-1.034-Ashen-amd64.iso
+  Windows:     copy /b gothangelsos-1.034-Ashen-amd64.iso.part-* gothangelsos-1.034-Ashen-amd64.iso
+  Verify: sha256sum -c SHA256SUMS.txt
+  v1.01 and v1.03 remain historical; v1.034 becomes Latest.
+
+Power policy
+  Leave the PC powered on. Do not issue shutdown/reboot/poweroff as part of
+  publication. Use loginctl only if a user explicitly requests a session action.
+
+================================================================================
+12. FULL FILE/FOLDER INDEX (source tree, excluding build outputs)
+================================================================================
+
+Legend: [C] contract-sensitive, [B] build, [R] runtime/theme, [I] installer,
+        [D] docs, [X] auxiliary/maintainer.
+
+[Root]
+  build.sh [B]                        stage dispatcher
+  Makefile [X]                        wrappers
+  README.md [D]                       overview
+  STATUS.md [D]                       live state
+  ROADMAP.md [D]                      roadmap
+  AUDIT.md, AUDIT_FINAL_REPORT.md [D] audit history
+  LICENSE [D]
+  .post-iso.sh [X] helper
+  setup-container-build.sh [B]
+
+[branding/] - [C] identity
+  version, os-release, lsb-release, issue, logo.svg, gothangelsos-logo.png,
+  gothangelsos-logo-512.png, wallpaper.png
+
+[config/] - [B]/[C] Portage config
+  make.conf, binrepos.conf/, repos.conf/, sets/, world,
+  package.use/, package.mask/, package.accept_keywords/,
+  package.license/, env/
+
+[desktop] - [R] symlink to overlay/gothangelsos-theme/gothangelsos-theme/files/rice
+
+[docs/] - [D]
+  ARCHITECTURE.md, BUILD.md, RELEASE.md, MAINTENANCE.txt,
+  releases/v1.0.md, releases/v1.01.md, releases/v1.03.md, releases/v1.034.md,
+  releases/v1.022.md, GOTHANGELOSOS-COMPLETE-GUIDE.txt (this file)
+
+[installer/] - [I]
+  Cargo.toml, Cargo.lock, Makefile, README.md, vendor.sh, .cargo/,
+  vendor/, src/{main,app,ui,gui,theme,config,disk,rootfs,install,
+  bootloader,exec}.rs, target/ (build output)
+
+[kernel/] - [B]
+  patchset.conf, fetch-patches.sh, README.md,
+  gothangelsos-fragment.config -> overlay/sys-kernel/gothangelsos-kernel/files/gothangelsos-fragment.config
+
+[livecd/] - [B]
+  boot/grub/grub.cfg,
+  etc/conf.d/agetty.tty1, etc/profile.d/99-gothangelsos-live.sh, etc/gothangelsos-live,
+  usr/local/bin/gothangelsos-live-session
+
+[overlay/] - [C]/[R]/[B] the ::gothangelsos repo
+  metadata/layout.conf
+  profiles/{categories,profiles.desc,repo_name}
+  profiles/default/linux/amd64/gothangelsos/{eapi,make.defaults,parent,use.mask}
+  profiles/default/linux/arm64/gothangelsos/{eapi,make.defaults,parent,use.mask}
+  eclass/gothangelsos-kernel.eclass
+  sys-apps/pacman/{Manifest,metadata.xml,pacman-6.0.1.ebuild,files/pacman.conf}
+  sys-kernel/gothangelsos-kernel/{Manifest,metadata.xml,gothangelsos-kernel-6.12.119.ebuild,
+    files/gothangelsos-fragment.config}
+  sys-kernel/gothangelsos-kernel-sources/{Manifest,metadata.xml,
+    gothangelsos-kernel-sources-6.12.119.ebuild,files/README.gothangelsos}
+  virtual/linux-sources/{Manifest,metadata.xml,linux-sources-3-r9.ebuild}
+  gothangelsos-base/gothangelsos-base/{Manifest,metadata.xml,gothangelsos-base-1.0.ebuild}
+  gothangelsos-desktop/gothangelsos-desktop/{Manifest,metadata.xml,gothangelsos-desktop-1.0.ebuild}
+  gothangelsos-gaming/gothangelsos-gaming/{Manifest,metadata.xml,gothangelsos-gaming-1.0.ebuild}
+  app-admin/gothangelsos-installer/{Manifest,metadata.xml,gothangelsos-installer-1.0.0.ebuild}
+  gothangelsos-theme/gothangelsos-theme/
+    Manifest, metadata.xml,
+    gothangelsos-theme-1.0.ebuild ... -r53 [C],
+    GOTHANGELOSOS-INFO.txt [C],
+    files/rice/ [R] (hypr/, waybar/, wlogout/, wofi/, kitty/, foot/, fish/,
+      gtk-3.0/, gtk-4.0/, qt5ct/, qt6ct/, kvantum/, konsole/, konsolerc/,
+      plasma/, mako/, color-schemes/, fastfetch/, icons-default/, wallpapers/,
+      README.rice, gothangelsos-logo.png),
+    files/dotfiles/ [R] (mono/, minimal/, jakoolit/),
+    files/system/ [R]/[C] (all gothangelsos-* helpers listed in §7 plus fallbacks)
+
+[scripts/] - [B]
+  00-fetch.sh, 10-bootstrap.sh, 20-kernel.sh, 30-rootfs.sh,
+  40-iso.sh, 50-check.sh, lib/common.sh, lib/mkmanifest.sh
+
+[assets/] - [X]
+  gothangelsos-cobweb-logo.png, gothangelsos-cobweb-logo-512.png
+
+================================================================================
+13. COMMON FAILURE MODES AND HOW TO AVOID THEM
+================================================================================
+
+- Forbidden Portage flags: a single --binpkg-respect-use=n or --getbinpkgonly
+  in make.conf/gothangelsos-update/docs breaks the contract. Sweep before committing.
+- Reusing stale stage labels: INSTALL_STAGES must match r.phase() order.
+- Same-version theme edits not reaching rootfs: scripts/30-rootfs.sh unmerges
+  then remerges gothangelsos-theme and pins r53.
+- chroot copy failing with "Directory not empty": a previous cp -a was killed
+  mid-copy. Remove the partial build/chroot from inside gothangelsos-build and copy
+  chroot.backup again; do not try to merge trees.
+- Stale rc file: build/v102-rootfs.rc can be older than the running build;
+  compare mtimes and check the process/log before declaring failure.
+- hyprlock Pango colours: '#' must be '##' or the config fails to parse.
+- DPMS: use Lua hl.dispatch(hl.dsp.dpms(...)) with hyprland 0.57; old
+  `hyprctl dispatch dpms` is wrong.
+- Backlight dim: plain brightnessctl -s set dims keyboard LEDs; use
+  brightnessctl -c backlight guarded by /sys/class/backlight.
+- AVX-512 in CPU_FLAGS_X86 causes NumPy to emit AVX-512 and waypaper to SIGILL
+  on the target Ryzen 5 5600X. Keep the v3 flag list.
+- Native Steam: impossible with ABI_X86=64; keep the Flatpak fallback wording.
+- Manifest digests: EBUILD/MISC lines must be 128-hex-char BLAKE2B/SHA512.
+- Do not shut down. Seriously.
+
+================================================================================
+14. FUTURE WORK: POSSIBLE KDE PLASMA X11 ADDITION
+================================================================================
+
+Current Plasma situation
+  - Plasma is opt-in via the installer's Profile::Plasma, currently described
+    as "KDE Plasma (Wayland)" in installer/src/config.rs.
+  - config/sets/plasma contains plasma-meta, plasma-workspace, plasma-desktop.
+  - It is deliberately outside @desktop. Non-Plasma installs unmerge Plasma
+    packages except the {systemsettings, breeze} keep-list and remove
+    plasma.desktop; an assertion enforces this.
+  - SDDM already has both session directories configured in install.rs:
+    /usr/share/gothangelsos/sessions/wayland and /usr/share/gothangelsos/sessions/x11, with
+    [Wayland] and [X11] SessionDir entries. This is the natural hook for X11.
+  - gothangelsos-plasma-setup applies the DeepBlack colour scheme, cursor and
+    wallpaper in Plasma; it is session-type agnostic.
+  - The global USE line already has X for XWayland/games; a Plasma X11 session
+    still needs Xorg and X11-specific Plasma packages.
+
+What an X11 Plasma variant would touch
+  1. installer/src/config.rs
+     - Add a Profile::PlasmaX11 (or a session-type flag on Plasma) with label
+       "KDE Plasma (X11) + gaming", description, and session name
+       plasma.desktop from /usr/share/xsessions instead of wayland-sessions.
+     - Keep Profile::ALL consistent and update the Full/Plasma/Minimal cycle.
+  2. installer/src/install.rs
+     - Generalize the Plasma branch: link the chosen session into
+       /usr/share/gothangelsos/sessions/x11 for X11, wayland for Wayland. The generic
+       session-link block already handles xsessions fallback; make the Plasma
+       post-install link use the same helper.
+     - Update the Plasma assertion to check wayland/plasma.desktop OR
+       x11/plasma.desktop according to the selected profile.
+     - Non-Plasma cleanup must still remove both wayland and x11 plasma entries.
+     - Optionally set /etc/sddm.conf.d/20-gothangelsos-session.conf DisplayServer=x11
+       for the X11 profile, or leave SDDM auto if both session dirs are desiring.
+  3. config/sets/
+     - Add config/sets/plasma-x11 (or extend @plasma with a USE-controlled X11
+       subgroup) with x11-base/xorg-server, x11-drivers/xf86-input-libinput,
+       x11-apps/setxkbmap/xrandr, and any kde-plasma/* X11 session dependencies.
+     - Keep it out of @desktop so the default Hyprland image stays lean.
+  4. overlay/gothangelsos-desktop/gothangelsos-desktop/
+     - Either add a plasma USE flag to the metapackage or create a separate
+       gothangelsos-plasma metapackage; do not make Plasma a default RDEPEND.
+  5. overlay/gothangelsos-theme/gothangelsos-theme/files/system/gothangelsos-plasma-setup
+     - Reuse as-is; verify DeepBlack applies under X11 KWin too.
+     - Ensure xdg-desktop-portal-kde and polkit are present for X11.
+  6. Portage/USE
+     - Global X is already enabled. Check kde-plasma/plasma-workspace,
+       kde-plasma/plasma-desktop and Qt USE flags for X/xcb requirements.
+     - Continue using --getbinpkg with the v3 binhost; never add forbidden
+       flags to make the new profile install faster.
+  7. Regression gates
+     - Extend scripts/50-check.sh with X11 Plasma assertions: new set file,
+       installer profile label, x11 session dir handling, and a check that
+       default/non-Plasma profiles still remove x11/plasma.desktop.
+     - Extend /home/brah/release-v102.sh-style runtime gates to smoke-test
+       SDDM -> Plasma X11 -> gothangelsos-plasma-setup, then confirm the Full profile
+       still boots Hyprland.
+  8. Docs/release notes
+     - Update docs/ARCHITECTURE.md, installer/src/config.rs descriptions,
+       README.md, ROADMAP.md, GOTHANGELOSOS-INFO.txt and future release notes. Make it
+       explicit that Wayland/Hyprland remains the default and X11 Plasma is an
+       alternative, not a replacement.
+  9. Risks
+     - More packages and storage; X11 libs plus Plasma can add GBs.
+     - Two session stacks means more QA: GPU drivers, SDDM, portals, screenshot
+       and gamescope interaction all need testing on both.
+     - Keep the greeter showing exactly one session per installed profile; do
+       not let both plasma.desktop files leak into the GothAngelsOS session dirs.
+     - Do not regress the loginctl-only power contract or the ⏻ widget when
+       touching SDDM/wlogout/layout.
+
+Storage/compression follow-up (hypothetical, no changes made)
+  - Strip debug symbols, drop dev headers/static libs, prune docs/locales/man.
+  - Depclean unused packages and old kernels; Flatpak runtimes are large.
+  - Rust installer already uses opt-level="z", LTO, panic="abort", stripped.
+  - mksquashfs zstd ratio/blocks and btrfs zstd can be tuned; dedupe with
+    duperemove before squashfs. Any USE change must be checked against the
+    binary-first binhost constraint.
+
+================================================================================
+15. QUICK VERIFICATION CHEAT SHEET
+================================================================================
+
+cd /home/brah/GothAngelsOS
+
+# Source gate (must print 0 problems)
+bash scripts/50-check.sh
+
+# Syntax / data
+bash -n build.sh setup-container-build.sh scripts/*.sh
+PYTHONPYCACHEPREFIX=/tmp/opencode/gothangelsos-pycache python3 -m py_compile \
+  overlay/gothangelsos-theme/gothangelsos-theme/files/system/gothangelsos-music \
+  overlay/gothangelsos-theme/gothangelsos-theme/files/system/gothangelsos-stats
+git diff --check
+(cd installer && cargo check --offline)
+
+# Forbidden flag sweep
+grep -RIn --exclude-dir=.git --exclude-dir=build -- '--binpkg-respect-use=n\|--getbinpkgonly\|(^|[[:space:]])-G([[:space:]]|$)|(^|[[:space:]])-K([[:space:]]|$)' .
+
+# Build container / stages
+docker start gothangelsos-build
+docker exec gothangelsos-build bash -lc 'cd /gothangelsos && ./build.sh status'
+docker exec gothangelsos-build bash -lc 'cd /gothangelsos && ./build.sh rootfs > build/v102-rootfs.log 2>&1; echo $? > build/v102-rootfs.rc'
+# Final gate
+/home/brah/release-v102.sh
+
+Remember: push main before release, publish only after all checks pass, leave
+the machine powered on.
+================================================================================
+END OF GOTHANGELOSOS COMPLETE GUIDE
+================================================================================
