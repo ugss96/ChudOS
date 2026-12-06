@@ -6,11 +6,11 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 46,
+    "height": 38,
     "margin-top": 8,
-    "margin-left": 12,
-    "margin-right": 12,
-    "spacing": 10,
+    "margin-left": 10,
+    "margin-right": 10,
+    "spacing": 4,
     "fixed-center": true,
     "passthrough": false,
     "mode": "dock",
@@ -20,19 +20,27 @@
     "reload_style_on_change": true,
 
     "modules-left": [
+        "custom/actions",
         "hyprland/workspaces",
         "hyprland/window"
     ],
     "modules-center": ["mpris"],
-    // No network module: the mono bar never displays the LAN IPv4 address.
-    // No battery module either (desktop PC); the power menu stays available.
-    "modules-right": ["custom/waypaper", "custom/update", "clock", "tray", "custom/perf", "custom/power"],
+    "modules-right": ["custom/waypaper", "custom/update", "pulseaudio", "network", "clock", "tray", "idle_inhibitor", "custom/perf", "custom/power"],
+
+    "custom/actions": {
+        "format": "⛧",
+        "tooltip": "GothAngelsOS — quick actions (left click) / app menu (right click)",
+        "on-click": "gothangelsos-actions",
+        "on-click-right": "gothangelsos-menu"
+    },
 
     "hyprland/workspaces": {
         "format": "{name}",
         "on-click": "activate",
         "all-outputs": true,
-        "persistent-workspaces": { "*": 5 }
+        "persistent-workspaces": { "*": 5 },
+        "on-scroll-up": "hyprctl dispatch workspace e-1",
+        "on-scroll-down": "hyprctl dispatch workspace e+1"
     },
 
     "hyprland/window": {
@@ -78,10 +86,42 @@
         }
     },
 
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "muted",
+        "format-icons": {
+            "default": ["vol", "vol", "vol"]
+        },
+        "scroll-step": 5,
+        "on-click": "pavucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "tooltip-format": "{desc}\nVolume: {volume}%"
+    },
+
+    "network": {
+        "format-wifi": "net {signalStrength}%",
+        "format-ethernet": "net",
+        "format-disconnected": "net off",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}",
+        "tooltip-format-ethernet": "{ifname}\n{ipaddr}",
+        "tooltip-format-disconnected": "Disconnected",
+        "on-click": "nm-connection-editor"
+    },
+
     "tray": {
         "icon-size": 15,
         "spacing": 8,
         "show-passive-items": true
+    },
+
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": {
+            "activated": "awake",
+            "deactivated": "idle"
+        },
+        "tooltip-format-activated": "Idle inhibitor: on (screen will not sleep)",
+        "tooltip-format-deactivated": "Idle inhibitor: off"
     },
 
     "custom/waypaper": {

@@ -17,7 +17,7 @@
 * {
     border: none;
     font-family: "JetBrainsMono Nerd Font", monospace;
-    font-size: 14px;
+    font-size: 12px;
     font-weight: bold;
     min-height: 0;
     padding: 0;
@@ -29,11 +29,12 @@ window#waybar {
     color: @text;
 }
 
-/* No full-width slab. Every module floats as its own rounded pill. */
+/* Monolith-style bar: one cohesive translucent bar with modules inside. */
 window#waybar > box {
-    background: transparent;
-    border: none;
-    padding: 0;
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 14px;
+    padding: 2px 8px;
     margin: 0;
 }
 
@@ -48,22 +49,26 @@ tooltip label {
     padding: 4px 8px;
 }
 
-/* ── shared pill ───────────────────────────────────────────────────────── */
+/* ── modules inside the bar ─────────────────────────────────────────────── */
 #workspaces,
 #window,
 #clock,
 #mpris,
 #tray,
+#pulseaudio,
+#network,
+#idle_inhibitor,
+#custom-actions,
 #custom-waypaper,
 #custom-update,
 #custom-perf,
 #custom-power {
-    background: @surface;
-    border: 1px solid @border;
-    border-radius: 12px;
+    background: transparent;
+    border: none;
+    border-radius: 10px;
     color: @text;
-    padding: 0 10px;
-    margin: 6px 3px;
+    padding: 0 8px;
+    margin: 4px 2px;
 }
 
 #custom-update {
@@ -85,17 +90,17 @@ tooltip label {
 
 /* ── workspaces: rounded keys, soft white when focused ─────────────────── */
 #workspaces {
-    padding: 0 4px;
+    padding: 0 2px;
 }
 
 #workspaces button {
     color: @dim;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 10px;
-    padding: 0 9px;
-    margin: 5px 2px;
-    min-width: 14px;
+    border-radius: 8px;
+    padding: 0 7px;
+    margin: 3px 1px;
+    min-width: 12px;
     transition: color 120ms linear, background-color 120ms linear,
                 border-color 120ms linear;
 }
@@ -124,6 +129,48 @@ tooltip label {
     text-shadow: none;
 }
 
+
+/* ── actions / launcher ─────────────────────────────────────────────────── */
+#custom-actions {
+    color: @accent;
+    font-size: 15px;
+    padding: 0 12px;
+}
+
+#custom-actions:hover {
+    color: @base;
+    background: @accent;
+    border-color: @accent;
+}
+
+#pulseaudio {
+    color: @text;
+}
+
+#pulseaudio.muted {
+    color: @dim;
+}
+
+#network {
+    color: @dim;
+}
+
+#network.wifi,
+#network.ethernet {
+    color: @text;
+}
+
+#network.disconnected {
+    color: @faint;
+}
+
+#idle_inhibitor {
+    color: @dim;
+}
+
+#idle_inhibitor.activated {
+    color: @accent;
+}
 /* ── window title: quiet, truncated ─────────────────────────────────────── */
 #window {
     color: @dim;
@@ -169,7 +216,10 @@ tooltip label {
 #custom-waypaper:hover,
 #custom-perf:hover,
 #custom-power:hover,
-#mpris:hover {
+#mpris:hover,
+#pulseaudio:hover,
+#network:hover,
+#clock:hover {
     color: @accent;
     border-color: @border-hover;
 }
