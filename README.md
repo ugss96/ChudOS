@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/gothangelsos-cobweb-logo-512.png" alt="GothAngelsOS cobweb logo" width="160" />
+  <img src="assets/gothangelsos-cobweb-logo-512.png" alt="GothAngelsOS pentagram logo" width="160" />
 </p>
 
 # GothAngelsOS
