@@ -267,8 +267,8 @@ chroot_sh "test -f /etc/zsh/zshrc" \
 	|| die "zsh fastfetch hook missing after divinityos-theme merge"
 chroot_sh "test -f /etc/fish/conf.d/00-divinityos-fastfetch.fish" \
 	|| die "fish fastfetch hook missing after divinityos-theme merge"
-chroot_sh "grep -q 'command-raw' /usr/share/divinityos/rice/fastfetch/fastfetch.json" \
-	|| die "fastfetch config does not use the command-raw chafa logo"
+chroot_sh "grep -q 'divinityos.txt' /usr/share/divinityos/rice/fastfetch/fastfetch.json" \
+	|| die "fastfetch config does not reference the DivinityOS ASCII logo"
 chroot_sh "grep -q 'hyprland.lua' /usr/bin/divinityos-session" \
 	|| die "divinityos-session does not use the Lua Hyprland config"
 for helper in divinityos-menu divinityos-chafa-logo divinityos-music divinityos-refresh divinityos-stats; do
@@ -314,7 +314,7 @@ for path in [Path(\"/sbin/openrc\")]:
 step "rootfs: finalizing"
 chroot_sh "env-update; ldconfig" || true
 # NVIDIA's driver cannot load while nouveau owns the GPU. Harmless on AMD/Intel.
-chroot_sh "printf 'blacklist nouveau\\n' > /etc/modprobe.d/blacklist-nouveau.conf" || true
+chroot_sh "mkdir -p /etc/modprobe.d && printf 'blacklist nouveau\\n' > /etc/modprobe.d/blacklist-nouveau.conf" || true
 # nvidia-drivers ships a dracut drop-in that *omits* the modules; since we ship
 # the driver we want it in the initramfs for early KMS/modeset.
 chroot_sh "rm -f /usr/lib/dracut/dracut.conf.d/10-nvidia-drivers.conf" || true
