@@ -1047,10 +1047,17 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
     // `--add` selects dracut *modules*, not kernel drivers; nvidia has no
     // dracut module. The driver is pulled in by force_drivers in nvidia.conf.
 
+    // Only enable the proprietary NVIDIA stack when the modules are actually
+    // present in the target. A rootfs without nvidia-drivers (or a failed
+    // module build) must still boot on the open-source modesetting path.
     let nvidia_extra = if cfg.nvidia {
-        "printf 'blacklist nouveau\\n' > /etc/modprobe.d/blacklist-nouveau.conf\n\
-         rm -f /usr/lib/dracut/dracut.conf.d/10-nvidia-drivers.conf\n\
-         printf 'force_drivers+=\" nvidia nvidia_modeset nvidia_uvm nvidia_drm \"\\n' > /etc/dracut.conf.d/nvidia.conf\n"
+        "if modinfo -k ${KVER:-$(ls /lib/modules | sort -V | tail -n1)} nvidia >/dev/null 2>&1; then\n\
+           printf 'blacklist nouveau\\n' > /etc/modprobe.d/blacklist-nouveau.conf\n\
+           rm -f /usr/lib/dracut/dracut.conf.d/10-nvidia-drivers.conf\n\
+           printf 'force_drivers+=\" nvidia nvidia_modeset nvidia_uvm nvidia_drm \"\\n' > /etc/dracut.conf.d/nvidia.conf\n\
+         else\n\
+           echo 'warning: NVIDIA selected but nvidia modules are missing; keeping nouveau/modesetting' >&2\n\
+         fi\n"
     } else {
         ""
     };
@@ -1069,6 +1076,7 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
          hostonly=\"yes\"\n\
          early_microcode=\"yes\"\n\
          EOF\n\
+         KVER={kver}\n\
          {nvidia_extra}\
          dracut --force --kver {kver}{extra} /boot/initramfs-{kver}.img\n",
         kver = kver,
