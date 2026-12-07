@@ -52,9 +52,12 @@ use_fstab="no"
 early_microcode="yes"
 EOF
 # Build with host dracut using the chroot kernel modules. Building inside the
-# chroot produced a truncated initramfs missing dmsquash-live hooks.
+# chroot produced a truncated initramfs missing dmsquash-live hooks. Include
+# the chroot's firmware too: nvidia-drivers installs its GSP blobs there, and
+# the host's /lib/firmware does not have them.
 dracut --confdir "${DRACUT_CONFDIR}" --force --no-hostonly --kver "${KREL}" \
 	--kmoddir "${CHROOT}/lib/modules/${KREL}" \
+	--fwdir "${CHROOT}/lib/firmware:/lib/firmware" \
 	"${CHROOT}/boot/initramfs-divinityos.img" \
 	|| die "dracut failed"
 rm -rf "${DRACUT_CONFDIR}"
