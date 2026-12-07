@@ -38,6 +38,9 @@ x11-terms/kitty
 gui-terms/foot
 x11-terms/wezterm
 gui-terms/alacritty
+app-shells/fish
+app-shells/zsh
+app-shells/zsh-completions
 app-misc/zellij
 app-misc/tmux
 app-editors/neovim

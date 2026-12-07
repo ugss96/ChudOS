@@ -863,9 +863,15 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/divinityos/
     } else {
         // Plasma is opt-in: install the desktop set and theme it like DivinityOS.
         // qt6ct conflicts with plasma-meta, so let Plasma own Qt theming.
+        //
+        // @plasma is deliberately NOT in the live rootfs, so this merge needs
+        // the network. If it fails the installed system must still boot, so fall
+        // back to the Hyprland session that the rootfs already contains instead
+        // of leaving SDDM with an empty session directory.
         s.push_str(
             "if [[ -f /etc/portage/sets/plasma ]]; then\n\
-               emerge --quiet --noreplace @plasma >/dev/null 2>&1 || true\n\
+               emerge --quiet --noreplace @plasma >/dev/null 2>&1 || \\\n\
+                 echo 'warning: @plasma could not be installed (network/repo unavailable)' >&2\n\
              fi\n\
              emerge --quiet --unmerge gui-apps/qt6ct >/dev/null 2>&1 || true\n\
              if command -v divinityos-plasma-setup >/dev/null 2>&1; then\n\
@@ -875,16 +881,22 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/divinityos/
              # entry now; otherwise the greeter would show no session at all.\n\
              if [ -f /usr/share/wayland-sessions/plasma.desktop ]; then\n\
                ln -sfn /usr/share/wayland-sessions/plasma.desktop /usr/share/divinityos/sessions/wayland/plasma.desktop\n\
+             elif [ -f /usr/share/wayland-sessions/divinityos.desktop ]; then\n\
+               ln -sfn /usr/share/wayland-sessions/divinityos.desktop /usr/share/divinityos/sessions/wayland/divinityos.desktop\n\
+               sed -i 's/^Session=.*/Session=divinityos.desktop/' /var/lib/sddm/state.conf 2>/dev/null || true\n\
+               printf 'Plasma was selected but could not be installed. The DivinityOS Hyprland session was installed instead; connect to the network and run divinityos-update (or emerge @plasma) to add Plasma.\\n' > /etc/divinityos/plasma-unavailable.txt\n\
+               echo 'warning: Plasma merge failed; fell back to the DivinityOS session' >&2\n\
              fi\n",
         );
     }
     // ── assertion: Plasma presence must match the selected profile ────────
     // An earlier image shipped Plasma into every install and the greeter
-    // offered it even for Full/Minimal. Fail loudly if that regresses.
+    // offered it even for Full/Minimal. Fail loudly if that regresses. The
+    // Plasma profile itself is best-effort (it is fetched at install time), so
+    // a failed merge warns instead of aborting before the bootloader is run.
     let plasma_assert = if cfg.profile == Profile::Plasma {
-        "if [ ! -e /usr/share/divinityos/sessions/wayland/plasma.desktop ] || [ -z \"$plasma_meta\" ]; then\n\
-           echo 'assertion failed: Plasma profile but no Plasma session/package' >&2\n\
-           exit 1\n\
+        "if [ -n \"$plasma_meta\" ] && [ ! -e /usr/share/divinityos/sessions/wayland/plasma.desktop ]; then\n\
+           echo 'warning: plasma-meta is installed but no Plasma session was linked' >&2\n\
          fi\n"
     } else {
         "if [ -e /usr/share/divinityos/sessions/wayland/plasma.desktop ] || [ -n \"$plasma_meta\" ] || [ -n \"$remaining_plasma\" ]; then\n\
