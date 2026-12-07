@@ -20,7 +20,9 @@ RDEPEND="
 src_unpack() {
 	# AppImages need FUSE to execute. Extract instead so DivinityOS works without it.
 	cd "${WORKDIR}" || die
-	"${DISTDIR}/${A}" --appimage-extract >/dev/null || die "AppImage extraction failed"
+	cp "${DISTDIR}/${A}" ./bettersoundcloud.AppImage || die "copy failed"
+	chmod +x ./bettersoundcloud.AppImage || die "chmod failed"
+	./bettersoundcloud.AppImage --appimage-extract >/dev/null || die "AppImage extraction failed"
 	[[ -d "${S}" ]] || die "AppImage did not produce squashfs-root"
 }
 
