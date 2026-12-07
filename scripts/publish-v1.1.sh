@@ -4,18 +4,21 @@
 # any failed verification, or once the release has been created.
 set -uo pipefail
 
-export HOME=/home/brah
-export PATH="/home/brah/.local/bin:/usr/local/bin:/usr/bin:/bin"
-
 VER=1.1
 FULL_VER="${VER}-Ashen"
 NAME="divinityos-${VER}-Ashen-amd64.iso"
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${REPO}/build"
-WORK="/home/brah/release-${VER}"
-LOG="/home/brah/divinityos-release-${VER}.log"
-MARK="/home/brah/divinityos-published-${VER}"
-PUBLISH_LOG="/home/brah/divinityos-publish-${VER}.log"
+_release_user="${SUDO_USER:-$(id -un)}"
+RELEASE_HOME="${DIVINITYOS_RELEASE_DIR:-$(getent passwd "${_release_user}" | cut -d: -f6)}"
+[[ -n ${RELEASE_HOME} ]] || RELEASE_HOME=/root
+WORK="${RELEASE_HOME}/release-${VER}"
+LOG="${RELEASE_HOME}/divinityos-release-${VER}.log"
+MARK="${RELEASE_HOME}/divinityos-published-${VER}"
+PUBLISH_LOG="${RELEASE_HOME}/divinityos-publish-${VER}.log"
+# Keep gh/git credentials even when the script is started through sudo.
+export HOME="${RELEASE_HOME}"
+export PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
 exec >>"${PUBLISH_LOG}" 2>&1
 log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }

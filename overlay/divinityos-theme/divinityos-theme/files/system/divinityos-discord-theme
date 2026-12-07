@@ -6,15 +6,8 @@
 # watches quickCss.css, so edits show up without even restarting the app.
 set -Eeuo pipefail
 
-home_dir="${HOME:-/home/brah}"
-sys_src="${DIVINITYOS_RICE_SRC:-/usr/share/divinityos/rice/discord}/divinityos-discord.css"
-repo_src="/home/brah/DivinityOS/overlay/divinityos-theme/divinityos-theme/files/rice/discord/divinityos-discord.css"
-# Use the newer of the installed system copy and the git working copy. This
-# prevents a stale root-owned /usr/share copy from shadowing a fresh repo edit.
-css_src="$sys_src"
-if [[ -f "$repo_src" ]] && { [[ ! -f "$sys_src" ]] || [[ "$repo_src" -nt "$sys_src" ]]; }; then
-	css_src="$repo_src"
-fi
+home_dir="${HOME:-/root}"
+css_src="${DIVINITYOS_RICE_SRC:-/usr/share/divinityos/rice/discord}/divinityos-discord.css"
 [[ -f "$css_src" ]] || { printf 'fail: Discord CSS source missing\n' >&2; exit 1; }
 
 settings_dir="$home_dir/.config/Vencord/settings"

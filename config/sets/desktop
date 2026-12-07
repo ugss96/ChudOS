@@ -35,9 +35,9 @@ app-misc/nwg-look
 
 # Terminals + shell UX
 x11-terms/kitty
-gui-apps/foot
+gui-terms/foot
 x11-terms/wezterm
-x11-terms/alacritty
+gui-terms/alacritty
 app-misc/zellij
 app-misc/tmux
 app-editors/neovim

@@ -6,7 +6,7 @@
 # transparency shim is present we run through Xwayland with --enable-transparent-visuals
 # so the patched window really has alpha. Until then, keep native Wayland.
 flags=(--enable-transparent-visuals --disable-gpu)
-shim="${HOME:-/home/brah}/.local/lib/divinityos-spotify-transparency.so"
+shim="${HOME:-/root}/.local/lib/divinityos-spotify-transparency.so"
 if [[ -f "$shim" ]]; then
 	export LD_AUDIT="$shim${LD_AUDIT:+:$LD_AUDIT}"
 	flags+=(--enable-features=UseOzonePlatform --ozone-platform=x11)

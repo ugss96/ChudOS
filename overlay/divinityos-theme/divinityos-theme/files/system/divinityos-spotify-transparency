@@ -9,9 +9,8 @@
 # or clearing LD_AUDIT restores the stock, opaque client.
 set -Eeuo pipefail
 
-home_dir="${HOME:-/home/brah}"
+home_dir="${HOME:-/root}"
 src="${DIVINITYOS_RICE_SRC:-/usr/share/divinityos/rice/spotify/transparency}"
-[[ -f "$src/patcher_lib.cc" ]] || src="/home/brah/DivinityOS/overlay/divinityos-theme/divinityos-theme/files/rice/spotify/transparency"
 for f in patcher_lib.cc pmparser.c pmparser.h; do
 	[[ -f "$src/$f" ]] || { printf 'warn: Spotify transparency source missing (%s)\n' "$f" >&2; exit 0; }
 done

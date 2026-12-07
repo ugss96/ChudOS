@@ -16,7 +16,7 @@ RDEPEND="
 	dev-libs/libdbusmenu
 	app-misc/cliphist
 	app-misc/nwg-look
-	gui-apps/foot
+	gui-terms/foot
 	gui-apps/grim
 	gui-apps/hypridle
 	gui-apps/hyprlock

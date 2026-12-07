@@ -89,8 +89,8 @@ pub fn locate() -> Result<Source> {
     bail!("could not find a DivinityOS root filesystem to install from")
 }
 
-/// Is this directory plausibly a DivinityOS/DivinityOS root?
-pub fn is_divinityos_root(path: &Path) -> bool { // keep name for compatibility
+/// Is this directory plausibly a DivinityOS root?
+pub fn is_divinityos_root(path: &Path) -> bool {
     if !path.is_dir() {
         return false;
     }
@@ -98,14 +98,14 @@ pub fn is_divinityos_root(path: &Path) -> bool { // keep name for compatibility
     if !path.join("etc").is_dir() || !path.join("usr").is_dir() {
         return false;
     }
-    // And, on DivinityOS/DivinityOS, this one.
-    if path.join("etc/divinityos-release").is_file() || path.join("etc/divinityos-release").is_file() {
+    // And, on DivinityOS, this one.
+    if path.join("etc/divinityos-release").is_file() {
         return true;
     }
     // Fall back to any os-release that mentions us.
     let os_release = path.join("etc/os-release");
     if let Ok(text) = std::fs::read_to_string(&os_release) {
-        if text.contains("ID=divinityos") || text.contains("ID=divinityos") || text.contains("DivinityOS") || text.contains("DivinityOS") {
+        if text.contains("ID=divinityos") || text.contains("DivinityOS") {
             return true;
         }
     }

@@ -6,8 +6,8 @@
 #
 # The script verifies the source tree first, builds the ISO, checks the version
 # stamped inside it and its SHA-256, then prepares split GitHub assets in
-# /home/brah/release-<version>. It does NOT publish to GitHub and never powers
-# the machine off.
+# ${HOME}/release-<version>. It does NOT publish to GitHub and never powers the
+# machine off. Set DIVINITYOS_RELEASE_DIR to override that location.
 set -Eeuo pipefail
 
 DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,8 +26,12 @@ esac
 
 NAME="${DIVINITYOS_ID:-divinityos}-${DIVINITYOS_VERSION_FULL}-${DIVINITYOS_ARCH}.iso"
 ISO="${BUILD_DIR}/${NAME}"
-WORK="/home/brah/release-${DIVINITYOS_VERSION}"
-LOG="/home/brah/divinityos-release-${DIVINITYOS_VERSION}.log"
+_release_user="${SUDO_USER:-$(id -un)}"
+RELEASE_HOME="${DIVINITYOS_RELEASE_DIR:-$(getent passwd "${_release_user}" | cut -d: -f6)}"
+[[ -n ${RELEASE_HOME} ]] || RELEASE_HOME=/root
+WORK="${RELEASE_HOME}/release-${DIVINITYOS_VERSION}"
+LOG="${RELEASE_HOME}/divinityos-release-${DIVINITYOS_VERSION}.log"
+mkdir -p "${RELEASE_HOME}"
 
 exec > >(tee -a "${LOG}") 2>&1
 

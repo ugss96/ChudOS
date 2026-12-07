@@ -135,7 +135,29 @@ cd \"\$SRC\" && make olddefconfig >/dev/null && make modules_prepare >/dev/null
 chroot_sh "emerge --quiet-build=y --jobs=${DIVINITYOS_JOBS} --load-average=$((DIVINITYOS_JOBS * 2)) \
 	--keep-going --exclude='app-alternatives/awk sys-apps/coreutils sys-apps/shadow sys-apps/systemd-utils' \
 	@base @desktop @gaming @divinityos-installer" \
-	|| warn "DivinityOS set emerge had failures (continuing; review if critical packages missing)"
+	|| warn "DivinityOS set emerge had failures (continuing; reviewing critical packages next)"
+
+# `--keep-going` is deliberate (one broken optional package should not abort a
+# multi-hour build), but it also means a failed set articulation can produce an
+# image with no desktop at all. That is exactly what happened when the set still
+# named gui-apps/foot and x11-terms/alacritty: Portage could not resolve the
+# set, warned, and the ISO shipped a text console instead of Hyprland. Never
+# let a release continue without the core session stack.
+step "rootfs: verifying the core desktop stack"
+for _bin in \
+	/usr/bin/Hyprland \
+	/usr/bin/waybar \
+	/usr/bin/wofi \
+	/usr/bin/sddm \
+	/usr/bin/kitty \
+	/usr/bin/waypaper \
+	/usr/sbin/NetworkManager
+do
+	chroot_sh "test -x ${_bin}" \
+		|| die "core desktop component missing after set merge: ${_bin} (fix the set/atom, do not ship this image)"
+done
+# divinityos-session and its Wayland session entry come from the rice package,
+# which is merged later (see "applying the rice"); they are verified there.
 
 # Vesktop is no longer in @desktop. The chroot is reused between builds, so
 # unmerge it (and drop it from world) when it came from an older image.
@@ -269,6 +291,10 @@ chroot_sh "test -f /etc/fish/conf.d/00-divinityos-fastfetch.fish" \
 	|| die "fish fastfetch hook missing after divinityos-theme merge"
 chroot_sh "grep -q 'divinityos.txt' /usr/share/divinityos/rice/fastfetch/fastfetch.json" \
 	|| die "fastfetch config does not reference the DivinityOS ASCII logo"
+chroot_sh "test -x /usr/bin/divinityos-session" \
+	|| die "divinityos-session missing after divinityos-theme merge"
+chroot_sh "test -f /usr/share/wayland-sessions/divinityos.desktop" \
+	|| die "DivinityOS Wayland session file missing after divinityos-theme merge"
 chroot_sh "grep -q 'hyprland.lua' /usr/bin/divinityos-session" \
 	|| die "divinityos-session does not use the Lua Hyprland config"
 for helper in divinityos-menu divinityos-chafa-logo divinityos-music divinityos-refresh divinityos-stats; do
@@ -295,20 +321,37 @@ install -m 0644 "${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/fi
 printf 'LANG=C.UTF-8\nLC_CTYPE=C.UTF-8\n' > "${CHROOT}/etc/env.d/02locale"
 chroot_sh "env-update" || true
 
-# Patch OpenRC boot branding: "Gentoo Linux" -> "DivinityOS Linux" (binary strings)
+# Patch OpenRC boot branding in its ELF string table. The replacement MUST be
+# byte-for-byte the same length: changing the size shifts every following
+# offset in the file and made `openrc --help` segfault (which could break a
+# real boot). Reinstall first so a previously corrupted binary is restored
+# before this runs.
+chroot_sh "emerge --oneshot --usepkg=y --quiet-build=y sys-apps/openrc" \
+	|| warn "openrc reinstall failed; branding patch may be skipped"
 chroot_sh "python3 -c '
 from pathlib import Path
-for path in [Path(\"/sbin/openrc\")]:
-    if not path.exists(): continue
-    data=bytearray(path.read_bytes()); c=0
-    for old,new in [(b\"Gentoo Linux (%s)\", b\"DivinityOS  Linux (%s)\"), (b\"Gentoo Linux\", b\"DivinityOS Linux \")]:
-        i=0
+path = Path(\"/sbin/openrc\")
+if path.exists():
+    data = bytearray(path.read_bytes()); count = 0
+    for old, new in [
+        (b\"Gentoo Linux (%s)\", b\"DivinityOS   (%s)\"),
+        (b\"Gentoo Linux\", b\"DivinityOS  \"),
+    ]:
+        assert len(old) == len(new), (old, new)
+        start = 0
         while True:
-            j=data.find(old,i)
-            if j==-1: break
-            data[j:j+len(old)]=new; c+=1; i=j+len(new)
-    if c: path.write_bytes(bytes(data)); print(\"patched\",path,c)
-'" || true
+            at = data.find(old, start)
+            if at == -1:
+                break
+            data[at:at + len(old)] = new
+            count += 1
+            start = at + len(new)
+    if count:
+        path.write_bytes(bytes(data))
+        print(\"patched\", path, count)
+'" || die "OpenRC branding patch failed"
+chroot_sh "/sbin/openrc --help >/dev/null 2>&1" \
+	|| die "openrc binary is corrupt after branding patch (refusing to ship a broken init)"
 
 # ------------------------------------------------------- finalize ------------
 step "rootfs: finalizing"

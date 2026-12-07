@@ -53,6 +53,9 @@ media-video/mpv vaapi vdpau lua vulkan wayland
 gui-apps/waybar pulseaudio network upower mpris tray logind
 gui-libs/gtk-layer-shell introspection
 media-gfx/swayimg gif webp
+# Required by @desktop's file manager (libfm) and cliphist's xdg-utils pull.
+x11-libs/libfm gtk
+app-text/xmlto text
 
 # --- misc -------------------------------------------------------------------
 app-arch/7zip rar

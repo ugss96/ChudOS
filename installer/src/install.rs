@@ -222,6 +222,20 @@ fn partition(r: &Runner, cfg: &InstallConfig) -> Result<Partitions> {
             p.root_raw
         );
     }
+
+    // `sgdisk --zap-all` destroys the partition table, not the filesystems
+    // that used to live on the disk. Without this, a reused disk keeps its
+    // old filesystem labels (a recycled ESP kept showing its previous vendor
+    // label even after the partition became a BIOS boot partition), and stale
+    // signatures can confuse bootloader/firmware probing. Wipe every fresh
+    // partition before it is formatted.
+    for dev in [&p.esp, &p.bios_boot, &p.swap]
+        .into_iter()
+        .flatten()
+        .chain(std::iter::once(&p.root_raw))
+    {
+        let _ = r.try_run("wipefs", &["-a", dev]);
+    }
     Ok(p)
 }
 
@@ -1032,7 +1046,11 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
     let script = format!(
         "#!/bin/bash\nset -euo pipefail\n\
          export PATH=/usr/sbin:/usr/bin:/sbin:/bin\n\
-         mkdir -p /etc/dracut.conf.d\n\
+         # Both directories are optional in a pristine rootfs. dracut and the\n\
+         # NVIDIA driver drop their configs into these paths, so create them\n\
+         # first: a missing /etc/modprobe.d used to abort the whole install\n\
+         # here (the ISO ships it empty, so it never existed).\n\
+         install -d -m 0755 /etc/modprobe.d /etc/dracut.conf.d\n\
          cat > /etc/dracut.conf.d/10-divinityos.conf <<'EOF'\n\
          force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci btrfs dm_crypt \"\n\
          compress=\"zstd\"\n\
