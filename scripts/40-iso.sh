@@ -35,17 +35,14 @@ cp -f "${ROOTFS_DIR}/boot/vmlinuz-${KREL}" "${ISO_STAGING}/boot/vmlinuz-divinity
 step "iso: building live initramfs (dracut, dmsquash-live)"
 mount_chroot
 mkdir -p "${CHROOT}/etc/dracut.conf.d"
-NVIDIA_DRV=""
-for m in nvidia nvidia_modeset nvidia_uvm nvidia_drm; do
-	if chroot_sh "modinfo -k ${KREL} ${m} >/dev/null 2>&1"; then
-		NVIDIA_DRV+=" ${m}"
-	fi
-done
 DRACUT_CONFDIR="$(mktemp -d "${BUILD_DIR}/dracut-conf.XXXXXX")"
 cat > "${DRACUT_CONFDIR}/divinityos-live.conf" <<EOF
 add_dracutmodules+=" dmsquash-live pollcdrom "
 omit_dracutmodules+=" network-legacy "
-force_drivers+=" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci ${NVIDIA_DRV} "
+# Do not force proprietary NVIDIA into the live initramfs: it can black-screen
+# before the live menu on hybrid/firmware-sensitive systems. The modules remain
+# on the live filesystem for installation/use; nouveau/simpledrm handle boot.
+force_drivers+=" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci "
 compress="zstd"
 hostonly="no"
 use_fstab="no"

@@ -356,9 +356,10 @@ chroot_sh "/sbin/openrc --help >/dev/null 2>&1" \
 # ------------------------------------------------------- finalize ------------
 step "rootfs: finalizing"
 chroot_sh "env-update; ldconfig" || true
-# NVIDIA's driver cannot load while nouveau owns the GPU. Only apply when the
-# proprietary modules are actually present; otherwise keep nouveau available.
-chroot_sh "mkdir -p /etc/modprobe.d; KREL=\$(ls /lib/modules | sort -V | tail -n1); if modinfo -k \"\$KREL\" nvidia >/dev/null 2>&1; then printf 'blacklist nouveau\\n' > /etc/modprobe.d/blacklist-nouveau.conf; rm -f /usr/lib/dracut/dracut.conf.d/10-nvidia-drivers.conf; else rm -f /etc/modprobe.d/blacklist-nouveau.conf; fi" || true
+# Keep NVIDIA modules available for install, but do not let the proprietary
+# driver hijack the live boot. nouveau/simpledrm/efifb are the safe default for
+# the live medium; the installer applies NVIDIA config on the installed target.
+chroot_sh "mkdir -p /etc/modprobe.d; rm -f /etc/modprobe.d/blacklist-nouveau.conf /etc/modprobe.d/nvidia.conf /etc/modprobe.d/zz-divinityos-live-nvidia.conf; printf 'options nvidia-drm modeset=0\n' > /etc/modprobe.d/zz-divinityos-live-nvidia.conf" || true
 # Freeze the world file so rebuilds are reproducible.
 install -d "${ROOTFS_DIR}"
 rsync -aHAX --delete \
