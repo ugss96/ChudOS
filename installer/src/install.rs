@@ -87,7 +87,14 @@ fn run_inner(cfg: &InstallConfig, r: &Runner) -> Result<()> {
     ));
 
     let missing = crate::exec::missing_tools(&[
-        "sgdisk", "mkswap", "mount", "blkid", "rsync", "tar", "chroot", "grub-install",
+        "sgdisk",
+        "mkswap",
+        "mount",
+        "blkid",
+        "rsync",
+        "tar",
+        "chroot",
+        "grub-install",
     ]);
     if !missing.is_empty() {
         bail!("missing required tools: {}", missing.join(", "));
@@ -159,7 +166,7 @@ fn partition(r: &Runner, cfg: &InstallConfig) -> Result<Partitions> {
                 "-t".into(),
                 format!("{idx}:ef00"),
                 "-c".into(),
-                format!("{idx}:DIVINITYOS_ESP"),
+                format!("{idx}:DIVINITY_ESP"),
                 cfg.disk.clone(),
             ];
             r.run("sgdisk", &strs(&a))?;
@@ -281,7 +288,7 @@ fn make_filesystems(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<(
     r.phase("Creating filesystems");
 
     if let Some(esp) = &p.esp {
-        r.run("mkfs.vfat", &["-F", "32", "-n", "DIVINITYOS_ESP", esp])?;
+        r.run("mkfs.vfat", &["-F", "32", "-n", "DIVINITY_ESP", esp])?;
     }
 
     if let Some(swap) = &p.swap {
@@ -498,7 +505,9 @@ fn write_fstab(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()> {
 
     if let Some(swap) = &p.swap {
         let swap_uuid = uuid_of(r, swap);
-        fstab.push_str(&format!("\n# swap\nUUID={swap_uuid}  none  swap  sw  0 0\n"));
+        fstab.push_str(&format!(
+            "\n# swap\nUUID={swap_uuid}  none  swap  sw  0 0\n"
+        ));
     }
 
     if cfg.swap == SwapChoice::Zram {
@@ -564,7 +573,10 @@ pub(crate) fn in_chroot(r: &Runner, script: &str) -> Result<()> {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).ok();
         }
     }
-    r.run("chroot", &[TARGET, "/bin/bash", "/tmp/divinityos-chroot.sh"])?;
+    r.run(
+        "chroot",
+        &[TARGET, "/bin/bash", "/tmp/divinityos-chroot.sh"],
+    )?;
     let _ = std::fs::remove_file(&path);
     Ok(())
 }
@@ -676,7 +688,9 @@ chmod 444 /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
     s.push_str("install -d -m 0750 /etc/sudoers.d\n");
     s.push_str("cat > /etc/sudoers.d/10-divinityos <<'EOF'\n");
     s.push_str("%wheel ALL=(ALL:ALL) ALL\n");
-    s.push_str("%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/divinityos-gaming, /usr/bin/divinityos-rice\n");
+    s.push_str(
+        "%wheel ALL=(ALL:ALL) NOPASSWD: /usr/bin/divinityos-gaming, /usr/bin/divinityos-rice\n",
+    );
     s.push_str("EOF\nchmod 0440 /etc/sudoers.d/10-divinityos\n\n");
 
     // ── remove the live-medium glue ──────────────────────────────────────
@@ -688,7 +702,9 @@ chmod 444 /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
     s.push_str("# remove the live-medium glue (restore a normal login)\n");
     s.push_str("if [[ -f /etc/inittab.divinityos-orig ]]; then mv -f /etc/inittab.divinityos-orig /etc/inittab; fi\n");
     s.push_str("rm -f /etc/divinityos-live /etc/conf.d/agetty.tty1 \\\n");
-    s.push_str("      /etc/profile.d/99-divinityos-live.sh /usr/local/bin/divinityos-live-session\n");
+    s.push_str(
+        "      /etc/profile.d/99-divinityos-live.sh /usr/local/bin/divinityos-live-session\n",
+    );
     // If sysvinit's inittab already spawns a getty on tty1, the OpenRC agetty
     // service is redundant there; drop it so the two cannot fight over the VT.
     s.push_str("if [[ -f /etc/inittab ]] && \\\n");
@@ -755,7 +771,9 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/divinityos/
     // `display-manager` OpenRC service. There is no greetd in the image, so
     // enabling one would silently do nothing and leave the user at a console.
     if cfg.profile.has_gui() {
-        s.push_str("cat > /etc/conf.d/display-manager <<'EOF'\nCHECKVT=7\nDISPLAYMANAGER=\"sddm\"\nEOF\n");
+        s.push_str(
+            "cat > /etc/conf.d/display-manager <<'EOF'\nCHECKVT=7\nDISPLAYMANAGER=\"sddm\"\nEOF\n",
+        );
         services.push("display-manager");
     }
     s.push_str("for svc in ");
@@ -914,14 +932,18 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/divinityos/
     s.push_str(plasma_assert);
     if cfg.profile == Profile::Minimal {
         s.push_str("cat > /etc/portage/package.mask/20-no-desktop <<'EOF'\n");
-        s.push_str("divinityos-desktop/divinityos-desktop\ndivinityos-theme/divinityos-theme\nEOF\n");
+        s.push_str(
+            "divinityos-desktop/divinityos-desktop\ndivinityos-theme/divinityos-theme\nEOF\n",
+        );
     }
 
     // ── GPU selection ────────────────────────────────────────────────────
     if cfg.nvidia {
         s.push_str("if [[ -x /usr/bin/eselect ]]; then eselect opengl set nvidia 2>/dev/null || true; fi\n");
     } else {
-        s.push_str("if [[ -x /usr/bin/eselect ]]; then eselect opengl set xorg 2>/dev/null || true; fi\n");
+        s.push_str(
+            "if [[ -x /usr/bin/eselect ]]; then eselect opengl set xorg 2>/dev/null || true; fi\n",
+        );
     }
     s.push('\n');
 
@@ -946,7 +968,9 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/divinityos/
         // Vesktop is no longer shipped. Clean up packages left by older images
         // so an in-place install does not keep the discarded client around.
         s.push_str("if qlist -I net-im/vesktop-bin >/dev/null 2>&1; then remove_app net-im/vesktop-bin; fi\n");
-        s.push_str("if qlist -I net-im/vesktop >/dev/null 2>&1; then remove_app net-im/vesktop; fi\n");
+        s.push_str(
+            "if qlist -I net-im/vesktop >/dev/null 2>&1; then remove_app net-im/vesktop; fi\n",
+        );
         if cfg.install_opencode {
             s.push_str("emerge_app dev-util/opencode-bin\n");
         } else {
@@ -1030,7 +1054,15 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
     r.phase("Building the initramfs");
 
     let kver = r
-        .capture("chroot", &[TARGET, "/bin/bash", "-lc", "ls /lib/modules | sort -V | tail -n1"])
+        .capture(
+            "chroot",
+            &[
+                TARGET,
+                "/bin/bash",
+                "-lc",
+                "ls /lib/modules | sort -V | tail -n1",
+            ],
+        )
         .unwrap_or_default();
     if kver.is_empty() {
         bail!("no kernel modules found in the new system — did the copy succeed?");
