@@ -12,3 +12,4 @@ sort_order=default
 hide_scroll=true
 no_actions=true
 content_halign=start
+style=/home/brah/.config/wofi/style.css
