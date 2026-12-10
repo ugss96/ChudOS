@@ -339,7 +339,7 @@ hl.window_rule({
 
 -- ── Blur the panels and launchers ───────────────────────────────────────────
 hl.layer_rule({ match = { namespace = "^waybar$" },       blur = true, ignore_alpha = 0.25 })
-hl.layer_rule({ match = { namespace = "^wofi$" },         blur = true, ignore_alpha = 0.25, no_anim = true })
+hl.layer_rule({ match = { namespace = "^wofi$" },         blur = true, ignore_alpha = 0.25, })
 hl.layer_rule({ match = { namespace = "^notifications$" }, blur = true, ignore_alpha = 0.25 })
 hl.layer_rule({ match = { namespace = "^logout_dialog$" }, blur = true, ignore_alpha = 0.25 })
 hl.layer_rule({ match = { namespace = "^selection$" },    blur = true, ignore_alpha = 0.25 })
