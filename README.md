@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/chudos-cobweb-logo-512.png" alt="ChudOS pentagram logo" width="160" />
+  <img src="branding/github-social-preview.png" alt="ChudOS" width="100%" />
 </p>
 
 # ChudOS
