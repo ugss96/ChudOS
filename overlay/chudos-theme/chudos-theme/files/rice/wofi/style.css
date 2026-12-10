@@ -7,7 +7,7 @@
 }
 
 window, #window {
-    background-color: rgba(20, 24, 30, 0.25);
+    background-color: rgba(18, 22, 28, 0.20);
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 20px;
 }
@@ -76,3 +76,8 @@ slider {
     border-radius: 4px;
     min-height: 24px;
 }
+
+#scroll, #inner-box, #outer-box, #expander-box, #text, #entry {
+    background-color: transparent;
+}
+#entry:selected { background-color: rgba(255,255,255,0.16); }
