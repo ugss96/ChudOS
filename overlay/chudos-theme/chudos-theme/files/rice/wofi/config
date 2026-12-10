@@ -2,7 +2,7 @@
 # wofi reads this from ~/.config/wofi/config
 
 show=drun
-prompt= 
+prompt=Find 
 width=560
 height=420
 location=center

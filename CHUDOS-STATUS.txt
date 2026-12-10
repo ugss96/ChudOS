@@ -130,7 +130,7 @@ but the ISO uses the INSTALLED copies inside build/rootfs.
 ----------------------------------------------------------------------
 Already fixed in source (commits on main, including recent ones):
 - FAT ESP label bug: mkfs.vfat label must be <= 11 chars.
-  installer/src/install.rs now uses "DIVOS" for mkfs.vfat label.
+  installer/src/install.rs now uses "CHUDOS" for mkfs.vfat label.
   (Do NOT use an invalid >11-char vfat label.)
 - Live black-screen fixes in live boot path (normal boot no nvidia-drm modeset=1;
   rescue keeps nomodeset; live NVIDIA handling adjusted).
@@ -150,12 +150,12 @@ into build/rootfs and ISO is rebuilt.
 6) WHAT MUST BE FIXED / DONE NEXT (IN ORDER)
 --------------------------------------------
 A. Build/install fixed installer binary into build/rootfs
-- Rebuild installer from source (DIVOS label fix):
+- Rebuild installer from source (CHUDOS label fix):
   CARGO_TARGET_DIR=/tmp/opencode/div-check-target cargo build --release --offline --manifest-path installer/Cargo.toml
 - Inject into rootfs BEFORE rebuilding ISO:
   sudo install -m 0755 /tmp/opencode/div-check-target/release/chudos-installer build/rootfs/usr/bin/chudos-installer
 - Verify:
-  strings build/rootfs/usr/bin/chudos-installer | grep -m1 -o DIVOS
+  strings build/rootfs/usr/bin/chudos-installer | grep -m1 -o CHUDOS
 
 B. Reinstall updated theme into build/rootfs (this fixes old waybar/login/cursor/logo)
 - Rsync updated theme overlay source into rootfs overlay path:
@@ -206,9 +206,9 @@ F. Real boot/install tests (before GitHub upload)
 cd /home/brah/ChudOS
 set -e
 
-# rebuild fixed installer (DIVOS)
+# rebuild fixed installer (CHUDOS)
 CARGO_TARGET_DIR=/tmp/opencode/div-check-target cargo build --release --offline --manifest-path installer/Cargo.toml
-strings /tmp/opencode/div-check-target/release/chudos-installer | grep -m1 -o DIVOS
+strings /tmp/opencode/div-check-target/release/chudos-installer | grep -m1 -o CHUDOS
 
 # refresh theme source in rootfs overlay
 sudo rsync -a --delete overlay/chudos-theme/chudos-theme/ \
@@ -230,7 +230,7 @@ sudo install -m 0755 /tmp/opencode/div-check-target/release/chudos-installer bui
 sudo test -f build/rootfs/etc/sddm.conf.d/30-chudos-lock.conf && echo OK-sddm-conf
 sudo test -d build/rootfs/usr/share/sddm/themes/chudos-lock && echo OK-sddm-theme
 sudo test -f build/rootfs/etc/xdg/waybar/config.jsonc && echo OK-waybar
-sudo strings build/rootfs/usr/bin/chudos-installer | grep -m1 -o DIVOS
+sudo strings build/rootfs/usr/bin/chudos-installer | grep -m1 -o CHUDOS
 
 # unmount chroot
 for d in dev/pts dev sys proc; do sudo umount -l "build/rootfs/$d" 2>/dev/null || true; done
@@ -252,7 +252,7 @@ sha256sum /mnt/ventoy/chudos-1.1-Ashen-amd64.iso
 ------------------------
 - Do NOT run build/copy as rootless no-TTY agent shell for privileged steps.
   Use a real sudo/TTY.
-- "DIVOS" is safe for FAT label (<=11 chars). Keep it <=11 chars.
+- "CHUDOS" is safe for FAT label (<=11 chars). Keep it <=11 chars.
 - `build.sh iso` repacks existing rootfs; it will happily ship stale theme files.
 - build/rootfs and build outputs are root-owned.
 - Ventoy may keep old ISO files around; always verify SHA256 against build output.

@@ -128,7 +128,7 @@ Scope {
           RowLayout {
             spacing: 6
             Repeater {
-              model: [1,2,3,4,5]
+              model: [1,2,3,4,5,6,7,8,9]
               delegate: Rectangle {
                 id: wsItem
                 required property int modelData

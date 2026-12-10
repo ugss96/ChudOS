@@ -166,7 +166,7 @@ fn partition(r: &Runner, cfg: &InstallConfig) -> Result<Partitions> {
                 "-t".into(),
                 format!("{idx}:ef00"),
                 "-c".into(),
-                format!("{idx}:DIVOS_ESP"),
+                format!("{idx}:CHUDOS_ESP"),
                 cfg.disk.clone(),
             ];
             r.run("sgdisk", &strs(&a))?;
@@ -288,7 +288,7 @@ fn make_filesystems(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<(
     r.phase("Creating filesystems");
 
     if let Some(esp) = &p.esp {
-        r.run("mkfs.vfat", &["-F", "32", "-n", "DIVOS", esp])?;
+        r.run("mkfs.vfat", &["-F", "32", "-n", "CHUDOS", esp])?;
     }
 
     if let Some(swap) = &p.swap {
