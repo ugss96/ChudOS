@@ -4,19 +4,16 @@
     border: none;
     outline: none;
     box-shadow: none;
-    background: transparent;
-    margin: 0;
-    padding: 0;
 }
 
-window {
-    background-color: rgba(16, 22, 28, 0.42);
+window, #window {
+    background-color: rgba(16, 22, 28, 0.45);
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 20px;
 }
 
 #outer-box {
-    background: transparent;
+    background-color: transparent;
     border: none;
     border-radius: 20px;
     padding: 14px;
@@ -24,7 +21,7 @@ window {
 }
 
 #input {
-    background: rgba(255, 255, 255, 0.10);
+    background-color: rgba(255, 255, 255, 0.10);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 12px;
     color: #F4F7F9;
@@ -34,52 +31,8 @@ window {
 }
 #input:focus {
     border-color: rgba(255, 255, 255, 0.30);
-    background: rgba(255, 255, 255, 0.11);
+    background-color: rgba(255, 255, 255, 0.14);
 }
-
-#scroll { background: transparent; margin: 0; border: none; }
-#inner-box { background: transparent; margin: 0; padding: 0; border: none; }
-
-#entry {
-    background: transparent;
-    border-radius: 12px;
-    padding: 9px 12px;
-    margin: 2px 2px;
-    color: #E3EAEE;
-    border: none;
-}
-#entry:hover {
-    background: rgba(255, 255, 255, 0.07);
-    color: #F7FAFC;
-}
-#entry:selected {
-    background: rgba(255, 255, 255, 0.16);
-    color: #FFFFFF;
-}
-#entry:selected #text { color: #FFFFFF; }
-
-#text { color: inherit; margin: 0 6px; }
-#img { margin-right: 10px; min-width: 20px; min-height: 20px; background: transparent; }
-
-#expander-box { background: transparent; border: none; }
-
-scrollbar, scrollbar * { background: transparent; border: none; }
-slider {
-    background: rgba(255, 255, 255, 0.22);
-    border-radius: 4px;
-    min-height: 24px;
-}
-
-#input image {
-    min-width: 0;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    opacity: 0;
-    -gtk-icon-transform: scale(0);
-}
-#img { opacity: 1; min-width: 20px; min-height: 20px; -gtk-icon-transform: scale(1); }
-
 #input image {
     opacity: 0;
     min-width: 0;
@@ -92,4 +45,36 @@ slider {
     background: transparent;
     color: transparent;
     -gtk-icon-transform: scale(0);
+}
+
+#scroll { background-color: transparent; margin: 0; border: none; }
+#inner-box { background-color: transparent; margin: 0; padding: 0; border: none; }
+#expander-box { background-color: transparent; border: none; }
+
+#entry {
+    background-color: transparent;
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin: 2px 2px;
+    color: #E3EAEE;
+    border: none;
+}
+#entry:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+    color: #F7FAFC;
+}
+#entry:selected {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+}
+#entry:selected #text { color: #FFFFFF; }
+
+#text { color: inherit; margin: 0 6px; background-color: transparent; }
+#img { margin-right: 10px; min-width: 20px; min-height: 20px; background-color: transparent; }
+
+scrollbar, scrollbar * { background-color: transparent; border: none; }
+slider {
+    background-color: rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+    min-height: 24px;
 }
