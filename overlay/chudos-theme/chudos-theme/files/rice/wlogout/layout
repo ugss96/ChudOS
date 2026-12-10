@@ -6,31 +6,31 @@
 }
 {
     "label" : "logout",
-    "action" : "hyprctl dispatch exit",
+    "action" : "sh -lc 'hyprctl dispatch exit 0 || loginctl terminate-user \"$USER\"'",
     "text" : "Log out",
     "keybind" : "e"
 }
 {
     "label" : "suspend",
-    "action" : "loginctl suspend",
+    "action" : "sh -lc 'loginctl suspend || sudo -n zzz || doas zzz'",
     "text" : "Suspend",
     "keybind" : "u"
 }
 {
     "label" : "hibernate",
-    "action" : "loginctl hibernate",
+    "action" : "sh -lc 'loginctl hibernate || sudo -n ZZZ || doas ZZZ'",
     "text" : "Hibernate",
     "keybind" : "h"
 }
 {
     "label" : "reboot",
-    "action" : "loginctl reboot",
+    "action" : "sh -lc 'loginctl reboot || sudo -n reboot || doas reboot || sudo -n openrc-shutdown -r now'",
     "text" : "Reboot",
     "keybind" : "r"
 }
 {
     "label" : "shutdown",
-    "action" : "loginctl poweroff",
+    "action" : "sh -lc 'loginctl poweroff || sudo -n poweroff || doas poweroff || sudo -n openrc-shutdown -p now'",
     "text" : "Shut down",
     "keybind" : "s"
 }
