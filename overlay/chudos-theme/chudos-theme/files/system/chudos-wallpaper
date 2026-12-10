@@ -81,6 +81,13 @@ apply_wallpaper() {
   mkdir -p "$STATE_DIR" 2>/dev/null || true
   printf '%s\n' "$png" > "$STATE_FILE" 2>/dev/null || true
 
+  # Apply wallpaper-derived accent (borders/bar/highlights).
+  if command -v chudos-accent >/dev/null 2>&1; then
+    chudos-accent "$png" >/dev/null 2>&1 || true
+  elif command -v divinityos-accent >/dev/null 2>&1; then
+    divinityos-accent "$png" >/dev/null 2>&1 || true
+  fi
+
   # Keep waypaper showing only the fitted wallpaper
   local wpdir="${XDG_CONFIG_HOME:-$HOME/.config}/waypaper"
   local showdir="$STATE_DIR/current"

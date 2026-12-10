@@ -34,7 +34,7 @@ Scope {
   Timer { interval: 1500; running: true; repeat: true; onTriggered: { readBar.running=false; readBar.running=true } }
   Process {
     id: readBar
-    command: ["sh","-lc","cat ~/.config/divinityos/bar.json 2>/dev/null || echo '{\"position\":\"top\",\"edge\":true}'"]
+    command: ["sh","-lc","cat ~/.config/chudos/bar.json 2>/dev/null || cat ~/.config/divinityos/bar.json 2>/dev/null || echo '{\"position\":\"top\",\"edge\":true}'"]
     stdout: SplitParser { onRead: data => { try { var j=JSON.parse(data); if(j.position) root.pos=j.position; if(j.edge!==undefined) root.edge=!!j.edge } catch(e){} } }
     Component.onCompleted: running = true
   }
@@ -44,7 +44,7 @@ Scope {
   property string updClass: ""
   Process {
     id: updPoll
-    command: ["sh","-lc","~/.local/bin/divinityos-update-indicator --check 2>/dev/null || divinityos-update-indicator --check 2>/dev/null || echo ''"]
+    command: ["sh","-lc","~/.local/bin/chudos-update-indicator --check 2>/dev/null || chudos-update-indicator --check 2>/dev/null || echo ''"]
     stdout: SplitParser {
       onRead: data => {
         try { var j=JSON.parse(data); root.updText=j.text||""; root.updClass=j.class||"" } catch(e) { root.updText=""; root.updClass="" }
@@ -112,7 +112,7 @@ Scope {
           Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 10; text: "󰎈"; color: "#f2f7fa"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
           Text { id: musicText; anchors.centerIn: parent; anchors.horizontalCenterOffset: 6; width: parent.width - 36; horizontalAlignment: Text.AlignHCenter; text: root.track
             color: "#f5f8fa"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font"; font.bold: true; elide: Text.ElideRight; maximumLineCount: 1 }
-          MouseArea { id: musicMa; anchors.fill: parent; enabled: musicPill.visible; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("divinityos-music --toggle") }
+          MouseArea { id: musicMa; anchors.fill: parent; enabled: musicPill.visible; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("chudos-music --toggle") }
         }
 
         RowLayout {
@@ -213,7 +213,7 @@ Scope {
             border.width: 1; border.color: root.updClass === "available" ? "#55ffffff" : "#20ffffff"
             Behavior on color { ColorAnimation { duration: 140 } }
             Text { id: updLabel; anchors.centerIn: parent; text: root.updText; color: "#eef3f6"; font.pixelSize: 11; font.family: "JetBrainsMono Nerd Font" }
-            MouseArea { id: updMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("divinityos-update-indicator --update") }
+            MouseArea { id: updMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("chudos-update-indicator --update") }
           }
 
           // wallpaper
@@ -231,7 +231,7 @@ Scope {
             color: statsMa.containsMouse ? "#2affffff" : "transparent"
             Behavior on color { ColorAnimation { duration: 140 } }
             Text { anchors.centerIn: parent; text: "󰄨"; color: statsMa.containsMouse ? "#ffffff" : "#dde7ec"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-            MouseArea { id: statsMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("divinityos-stats --toggle") }
+            MouseArea { id: statsMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("chudos-stats --toggle") }
           }
 
           // volume

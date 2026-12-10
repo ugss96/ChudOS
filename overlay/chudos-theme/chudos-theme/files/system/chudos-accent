@@ -244,14 +244,15 @@ def apply_accent(rgb, source):
     accent = hex_of(rgb)
     rgb_css = "%d, %d, %d" % rgb
 
-    colors = HOME / ".config/hypr/chudos-colors.lua"
-    colors.parent.mkdir(parents=True, exist_ok=True)
-    colors.write_text(COLORS_LUA.format(
-        accent=accent,
-        hex6=accent[1:],
-        accent_rgb="rgb(%s)" % accent[1:],
-        source=source,
-    ), encoding="utf-8")
+    for name in ("chudos-colors.lua", "divinityos-colors.lua"):
+        colors = HOME / ".config/hypr" / name
+        colors.parent.mkdir(parents=True, exist_ok=True)
+        colors.write_text(COLORS_LUA.format(
+            accent=accent,
+            hex6=accent[1:],
+            accent_rgb="rgb(%s)" % accent[1:],
+            source=source,
+        ), encoding="utf-8")
 
     patch_marked(HOME / ".config/waybar/style.css",
                  "@define-color accent %s;\n"
@@ -284,7 +285,8 @@ def apply_accent(rgb, source):
                  "  --essential-base: %s !important;\n"
                  "}" % (accent, accent))
 
-    apply_icon_accent(rgb)
+    # Folder icons are intentionally kept white (Papirus-ChudOS-Dark).
+    # apply_icon_accent(rgb)
 
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps({
