@@ -10,14 +10,17 @@
 }
 
 window {
-    background: transparent;
+    background-color: rgba(16, 20, 24, 0.90);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 20px;
 }
 
 #outer-box {
-    background: rgba(16, 20, 24, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: transparent;
+    border: none;
     border-radius: 20px;
     padding: 14px;
+    margin: 0;
 }
 
 #input {
@@ -35,8 +38,8 @@ window {
     background: rgba(255, 255, 255, 0.11);
 }
 
-#scroll { background: transparent; margin: 0; }
-#inner-box { background: transparent; margin: 0; padding: 0; }
+#scroll { background: transparent; margin: 0; border: none; }
+#inner-box { background: transparent; margin: 0; padding: 0; border: none; }
 
 #entry {
     background: transparent;
@@ -44,6 +47,7 @@ window {
     padding: 9px 12px;
     margin: 2px 2px;
     color: #E3EAEE;
+    border: none;
 }
 #entry:hover {
     background: rgba(255, 255, 255, 0.07);
@@ -52,15 +56,16 @@ window {
 #entry:selected {
     background: rgba(255, 255, 255, 0.16);
     color: #FFFFFF;
-    border-left: 2px solid rgba(255,255,255,0.60);
 }
 #entry:selected #text { color: #FFFFFF; }
 
 #text { color: inherit; margin: 0 6px; }
-#img { margin-right: 10px; min-width: 20px; min-height: 20px; }
+#img { margin-right: 10px; min-width: 20px; min-height: 20px; background: transparent; }
 
-scrollbar { background: transparent; width: 4px; }
-scrollbar slider {
+#expander-box { background: transparent; border: none; }
+
+scrollbar, scrollbar * { background: transparent; border: none; }
+slider {
     background: rgba(255, 255, 255, 0.22);
     border-radius: 4px;
     min-height: 24px;

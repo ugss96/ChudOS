@@ -1,23 +1,20 @@
-# ChudOS wofi — a black glass launcher.
-# wofi reads this from ~/.config/wofi/config
-
+# ChudOS wofi config
 show=drun
-prompt=Find 
+prompt=
 width=560
 height=420
 location=center
 anchor=center
 halign=fill
-line_wrap=ellipsize
+line_wrap=word
 insensitive=true
 allow_images=true
-image_size=28
+image_size=24
 gtk_dark=true
 term=kitty
-run_always_allow_images=true
 matching=fuzzy
 sort_order=default
 hide_scroll=true
 no_actions=true
 orientation=vertical
-dynamic_lines=true
+content_halign=start
