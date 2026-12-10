@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# DivinityOS top-level build entry point.
+# ChudOS top-level build entry point.
 #
 #   ./build.sh all | fetch | bootstrap | kernel | rootfs | iso
 #   ./build.sh clean | distclean | status | help
 #
 # Environment knobs (all optional):
-#   DIVINITYOS_ARCH=amd64|arm64      target architecture            (default amd64)
-#   DIVINITYOS_JOBS=N                make/emerge parallelism        (default nproc)
-#   DIVINITYOS_BUILD_DIR=path        scratch directory              (default ./build)
-#   DIVINITYOS_STAGE3_VARIANT=openrc|systemd|nomultilib
-#   DIVINITYOS_MIRROR=url            Gentoo distfiles mirror
-#   DIVINITYOS_PORTAGE_MIRROR=url    Gentoo portage snapshot mirror
-#   DIVINITYOS_KERNEL_SERIES=6.12    kernel series (also selects the patchset)
-#   DIVINITYOS_FORCE=1               run on a non-Gentoo host
-#   DIVINITYOS_DEBUG=1               echo every command
+#   CHUDOS_ARCH=amd64|arm64      target architecture            (default amd64)
+#   CHUDOS_JOBS=N                make/emerge parallelism        (default nproc)
+#   CHUDOS_BUILD_DIR=path        scratch directory              (default ./build)
+#   CHUDOS_STAGE3_VARIANT=openrc|systemd|nomultilib
+#   CHUDOS_MIRROR=url            Gentoo distfiles mirror
+#   CHUDOS_PORTAGE_MIRROR=url    Gentoo portage snapshot mirror
+#   CHUDOS_KERNEL_SERIES=6.12    kernel series (also selects the patchset)
+#   CHUDOS_FORCE=1               run on a non-Gentoo host
+#   CHUDOS_DEBUG=1               echo every command
 #
 set -Eeuo pipefail
 
-DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-export DIVINITYOS_ROOT
+CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+export CHUDOS_ROOT
 # shellcheck source=scripts/lib/common.sh
-source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
+source "${CHUDOS_ROOT}/scripts/lib/common.sh"
 
 usage() {
 	# Print the comment header (everything after the shebang, up to the first
@@ -31,8 +31,8 @@ usage() {
 	Stages:
 	  fetch      download stage3, portage snapshot and the kernel patchset
 	  bootstrap  unpack stage3, apply config/, emerge the base system
-	  kernel     build sys-kernel/divinityos-kernel inside the chroot
-	  rootfs     emerge divinityos-base/desktop/gaming/theme, install branding
+	  kernel     build sys-kernel/chudos-kernel inside the chroot
+	  rootfs     emerge chudos-base/desktop/gaming/theme, install branding
 	  iso        build squashfs + initramfs + hybrid GRUB ISO
 	  all        fetch -> bootstrap -> kernel -> rootfs -> iso
 	EOF
@@ -44,40 +44,40 @@ cmd_all() {
 	cmd_kernel
 	cmd_rootfs
 	cmd_iso
-	step "DivinityOS ${DIVINITYOS_VERSION_FULL} built"
+	step "ChudOS ${CHUDOS_VERSION_FULL} built"
 	step "  ISO: ${ISO_OUT}"
 	step "  sha256: $(cut -d' ' -f1 "${ISO_OUT}.sha256" 2>/dev/null || echo n/a)"
 }
 
-cmd_fetch()      { bash "${DIVINITYOS_ROOT}/scripts/00-fetch.sh"; }
-cmd_bootstrap()  { bash "${DIVINITYOS_ROOT}/scripts/10-bootstrap.sh"; }
-cmd_kernel()     { bash "${DIVINITYOS_ROOT}/scripts/20-kernel.sh"; }
-cmd_rootfs()     { bash "${DIVINITYOS_ROOT}/scripts/30-rootfs.sh"; }
-cmd_iso()        { bash "${DIVINITYOS_ROOT}/scripts/40-iso.sh"; }
+cmd_fetch()      { bash "${CHUDOS_ROOT}/scripts/00-fetch.sh"; }
+cmd_bootstrap()  { bash "${CHUDOS_ROOT}/scripts/10-bootstrap.sh"; }
+cmd_kernel()     { bash "${CHUDOS_ROOT}/scripts/20-kernel.sh"; }
+cmd_rootfs()     { bash "${CHUDOS_ROOT}/scripts/30-rootfs.sh"; }
+cmd_iso()        { bash "${CHUDOS_ROOT}/scripts/40-iso.sh"; }
 
 cmd_clean() {
-	step "removing ${DIVINITYOS_BUILD_DIR}/{rootfs,iso,iso-staging}"
-	rm -rf -- "${DIVINITYOS_BUILD_DIR}/rootfs" "${DIVINITYOS_BUILD_DIR}/iso" \
-	          "${DIVINITYOS_BUILD_DIR}/iso-staging" "${DIVINITYOS_BUILD_DIR}/cache"
+	step "removing ${CHUDOS_BUILD_DIR}/{rootfs,iso,iso-staging}"
+	rm -rf -- "${CHUDOS_BUILD_DIR}/rootfs" "${CHUDOS_BUILD_DIR}/iso" \
+	          "${CHUDOS_BUILD_DIR}/iso-staging" "${CHUDOS_BUILD_DIR}/cache"
 	ok "cleaned (chroot and downloads kept; use distclean to remove those too)"
 }
 
 cmd_distclean() {
 	cmd_clean
-	step "removing ${DIVINITYOS_BUILD_DIR} entirely"
+	step "removing ${CHUDOS_BUILD_DIR} entirely"
 	umount_chroot 2>/dev/null || true
-	rm -rf -- "${DIVINITYOS_BUILD_DIR}"
+	rm -rf -- "${CHUDOS_BUILD_DIR}"
 	ok "distcleaned"
 }
 
 cmd_status() {
 	require_root
 	load_branding
-	printf '%s\n' "DivinityOS ${DIVINITYOS_VERSION_FULL} (${DIVINITYOS_CODENAME})"
-	printf '  root        : %s\n' "${DIVINITYOS_ROOT}"
-	printf '  build dir   : %s\n' "${DIVINITYOS_BUILD_DIR}"
-	printf '  arch        : %s (%s)\n' "${DIVINITYOS_ARCH}" "${DIVINITYOS_STAGE3_VARIANT}"
-	printf '  jobs        : %s\n' "${DIVINITYOS_JOBS}"
+	printf '%s\n' "ChudOS ${CHUDOS_VERSION_FULL} (${CHUDOS_CODENAME})"
+	printf '  root        : %s\n' "${CHUDOS_ROOT}"
+	printf '  build dir   : %s\n' "${CHUDOS_BUILD_DIR}"
+	printf '  arch        : %s (%s)\n' "${CHUDOS_ARCH}" "${CHUDOS_STAGE3_VARIANT}"
+	printf '  jobs        : %s\n' "${CHUDOS_JOBS}"
 	printf '  chroot      : %s\n' "$([ -d "${CHROOT}/etc" ] && echo present || echo absent)"
 	printf '  kernel tree : %s\n' "$([ -d "${CHROOT}/usr/src/linux" ] && echo present || echo absent)"
 	printf '  rootfs      : %s\n' "$([ -d "${BUILD_DIR}/rootfs" ] && du -sh "${BUILD_DIR}/rootfs" | cut -f1 || echo absent)"

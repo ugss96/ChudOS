@@ -52,7 +52,7 @@ impl Filesystem {
     }
 }
 
-/// The DivinityOS look. The monochrome rice is the only appearance: the installer
+/// The ChudOS look. The monochrome rice is the only appearance: the installer
 /// no longer exposes an appearance page, and every install applies this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -126,9 +126,9 @@ impl SwapChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Profile {
-    /// Hyprland, SDDM, the full DivinityOS rice, the gaming stack.
+    /// Hyprland, SDDM, the full ChudOS rice, the gaming stack.
     Full,
-    /// KDE Plasma instead of the DivinityOS rice: SDDM, same gaming stack.
+    /// KDE Plasma instead of the ChudOS rice: SDDM, same gaming stack.
     Plasma,
     /// No graphical session: a TTY login and the base system.
     Minimal,
@@ -139,7 +139,7 @@ impl Profile {
 
     pub fn label(self) -> &'static str {
         match self {
-            Profile::Full => "DivinityOS — Hyprland + gaming",
+            Profile::Full => "ChudOS — Hyprland + gaming",
             Profile::Plasma => "KDE Plasma + gaming",
             Profile::Minimal => "Minimal — TTY only",
         }
@@ -148,7 +148,7 @@ impl Profile {
     pub fn note(self) -> &'static str {
         match self {
             Profile::Full => {
-                "Hyprland desktop, SDDM login, the DivinityOS rice and dotfiles, gaming tools; Steam as a Flatpak fallback, not a native install."
+                "Hyprland desktop, SDDM login, the ChudOS rice and dotfiles, gaming tools; Steam as a Flatpak fallback, not a native install."
             }
             Profile::Plasma => {
                 "KDE Plasma (Wayland) desktop, SDDM login, gaming tools; Steam as a Flatpak fallback, not a native install."
@@ -164,7 +164,7 @@ impl Profile {
         !matches!(self, Profile::Minimal)
     }
 
-    /// Whether this profile uses the DivinityOS rice/dotfiles.
+    /// Whether this profile uses the ChudOS rice/dotfiles.
     pub fn uses_rice(self) -> bool {
         matches!(self, Profile::Full)
     }
@@ -172,7 +172,7 @@ impl Profile {
     /// The SDDM session .desktop name for this profile.
     pub fn session(self) -> &'static str {
         match self {
-            Profile::Full => "divinityos.desktop",
+            Profile::Full => "chudos.desktop",
             Profile::Plasma => "plasma.desktop",
             Profile::Minimal => "",
         }
@@ -228,6 +228,8 @@ pub struct InstallConfig {
     #[serde(default)]
     pub install_spotify: bool,
     #[serde(default)]
+    pub install_bettersoundcloud: bool,
+    #[serde(default)]
     pub install_waypaper: bool,
     #[serde(default)]
     pub install_fish: bool,
@@ -259,7 +261,7 @@ impl Default for InstallConfig {
             esp_size_mib: 512,
             swap_size_mib: 4096,
 
-            hostname: "divinityos".into(),
+            hostname: "chudos".into(),
             username: String::new(),
             full_name: String::new(),
             user_password: String::new(),
@@ -277,6 +279,7 @@ impl Default for InstallConfig {
             install_discord: false,
             install_opencode: false,
             install_spotify: false,
+            install_bettersoundcloud: false,
             install_waypaper: false,
             install_fish: true,
             install_zsh: true,

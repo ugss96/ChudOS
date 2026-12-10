@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# ─────────────────────────────────────────────────────────────────────────────
+#  chudos-autostart — start the session services for a ChudOS Wayland session.
+#
+#    chudos-autostart hyprland
+#
+#  The ChudOS mono rice is the only shell: waybar + mako + hypridle + hyprpaper.
+#  CHUDOS_SHELL is still read for compatibility but only selects the same stack.
+#
+#  Log: /tmp/chudos-autostart.log
+# ─────────────────────────────────────────────────────────────────────────────
+set -u
+
+COMPOSITOR="${1:-hyprland}"
+SHELL_KIND="${CHUDOS_SHELL:-mono}"
+export CHUDOS_COMPOSITOR="$COMPOSITOR"
+log=/tmp/chudos-autostart.log
+
+running() { pgrep -x -- "$1" >/dev/null 2>&1; }
+note() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >>"$log"; }
+
+note "start (compositor=$COMPOSITOR shell=$SHELL_KIND)"
+
+# chudos-session also calls this as a fallback for rice copies that predate the
+# Hyprland exec-once lines. Serialize so only one instance starts services.
+# A directory lock is used instead of flock: the daemons started below would
+# inherit an flock file descriptor and keep the lock held for their lifetime.
+lock="${XDG_RUNTIME_DIR:-/tmp}/chudos-autostart.lock.d"
+if ! mkdir "$lock" 2>/dev/null; then
+	other="$(cat "$lock/pid" 2>/dev/null || true)"
+	if [[ -n "$other" ]] && kill -0 "$other" 2>/dev/null; then
+		note "another chudos-autostart ($other) is running; skipping"
+		exit 0
+	fi
+	# A just-created lock may not have its pid yet; only break old ones.
+	if [[ -z "$other" ]] && (( $(date +%s) - $(stat -c %Y "$lock" 2>/dev/null || echo 0) < 30 )); then
+		note "another chudos-autostart is starting; skipping"
+		exit 0
+	fi
+	rm -rf "$lock" 2>/dev/null || true
+	mkdir "$lock" 2>/dev/null || exit 0
+fi
+printf '%s\n' "$$" >"$lock/pid" 2>/dev/null || true
+trap 'rm -rf "$lock" 2>/dev/null || true' EXIT
+
+# ── saved refresh rate ──────────────────────────────────────────────────────
+# Restore the exact monitor modes saved by chudos-refresh, then watch live
+# changes from wdisplays/wlr-randr so they persist across logout.
+if command -v chudos-refresh >/dev/null 2>&1; then
+	note "restoring saved refresh rate"
+	chudos-refresh --restore >>"$log" 2>&1 || note "refresh restore failed"
+	note "watching for refresh-rate changes"
+	chudos-refresh --watch >>"$log" 2>&1 &
+fi
+
+# ── portals + polkit ────────────────────────────────────────────────────────
+# chudos-portals starts the portal implementations and the polkit agent.
+if command -v chudos-portals >/dev/null 2>&1; then
+	note "starting chudos-portals (shell=$SHELL_KIND)"
+	chudos-portals >>"$log" 2>&1 || note "chudos-portals failed"
+fi
+
+# ── audio (per-user PipeWire stack) ─────────────────────────────────────────
+# Order matters: the session manager needs Pipewire, and the PulseAudio
+# shim needs both. Give each daemon a second to appear before starting the
+# next one.
+if running pipewire; then
+	note "pipewire already running"
+elif command -v pipewire >/dev/null 2>&1; then
+	note "starting pipewire"
+	pipewire >>"$log" 2>&1 &
+	sleep 1
+fi
+if running wireplumber; then
+	note "wireplumber already running"
+elif command -v wireplumber >/dev/null 2>&1; then
+	note "starting wireplumber"
+	wireplumber >>"$log" 2>&1 &
+	sleep 1
+fi
+if running pipewire-pulse; then
+	note "pipewire-pulse already running"
+elif command -v pipewire-pulse >/dev/null 2>&1; then
+	note "starting pipewire-pulse"
+	pipewire-pulse >>"$log" 2>&1 &
+fi
+
+# ── shell ───────────────────────────────────────────────────────────────────
+# The mpris pill follows this single bridge: Spotify first, then the
+# BetterSoundCloud now-playing track. It also hides Firefox/Chromium playlists
+# and keeps the real artist instead of the uploader name.
+if running chudos-mpris; then
+	note "chudos-mpris already running"
+elif command -v chudos-mpris >/dev/null 2>&1; then
+	note "starting chudos-mpris"
+	chudos-mpris >>"$log" 2>&1 &
+fi
+BAR_MODE="$(cat "$HOME/.config/chudos/bar-mode" 2>/dev/null || echo quickshell)"
+if [[ "$BAR_MODE" == "quickshell" ]] && command -v quickshell >/dev/null 2>&1 && [[ -d "$HOME/.config/quickshell" ]]; then
+	if running quickshell; then
+		note "quickshell already running"
+	else
+		note "starting quickshell"
+		quickshell -p "$HOME/.config/quickshell" >>"$log" 2>&1 &
+		sleep 0.7
+		running quickshell || note "quickshell did not stay running (see $log)"
+	fi
+else
+if running waybar; then
+	note "waybar already running"
+elif command -v waybar >/dev/null 2>&1; then
+	note "starting waybar"
+	cfg="$HOME/.config/waybar/config.jsonc"
+	[[ -f "$cfg" ]] || cfg=/usr/share/chudos/rice/waybar/config.jsonc
+	[[ -f "$cfg" ]] || cfg=/etc/xdg/waybar/config.jsonc
+	st="$HOME/.config/waybar/style.css"
+	[[ -f "$st" ]] || st=/usr/share/chudos/rice/waybar/style.css
+	[[ -f "$st" ]] || st=/etc/xdg/waybar/style.css
+	# Waybar 0.15 sends legacy IPC dispatches that Hyprland 0.57 rejects.
+	shim=/usr/lib/chudos/waybar-ipc-shim.so
+	[[ -f "$shim" ]] && export LD_PRELOAD="$shim${LD_PRELOAD:+:$LD_PRELOAD}"
+	for _ in 1 2 3 4 5; do
+		waybar -c "$cfg" -s "$st" >>"$log" 2>&1 &
+		sleep 2
+		running waybar && break
+		sleep 1
+	done
+	unset LD_PRELOAD
+	running waybar || note "waybar did not stay running (see $log)"
+fi
+fi
+if running mako; then
+	note "mako already running"
+elif command -v mako >/dev/null 2>&1; then
+	note "starting mako"
+	mako >>"$log" 2>&1 &
+fi
+if running hypridle; then
+	note "hypridle already running"
+elif command -v hypridle >/dev/null 2>&1 && [[ "$COMPOSITOR" == "hyprland" ]]; then
+	note "starting hypridle"
+	hypridle >>"$log" 2>&1 &
+fi
+# Start the custom dropdown daemons hidden. waybar/keybindings toggle them
+# later with --toggle; they do not draw a layer until asked to.
+if command -v chudos-music >/dev/null 2>&1; then
+	note "starting chudos-music (hidden)"
+	chudos-music --start >>"$log" 2>&1 &
+fi
+if command -v chudos-stats >/dev/null 2>&1; then
+	note "starting chudos-stats (hidden)"
+	chudos-stats --start >>"$log" 2>&1 &
+fi
+# hyprsunset reads ~/.config/hypr/hyprsunset.conf; start it so any configured
+# colour-temperature profile is applied by the daemon itself.
+if running hyprsunset; then
+	note "hyprsunset already running"
+elif command -v hyprsunset >/dev/null 2>&1 && [[ "$COMPOSITOR" == "hyprland" ]]; then
+	note "starting hyprsunset"
+	hyprsunset >>"$log" 2>&1 &
+fi
+
+# ── user dirs (Dolphin/GTK sidebar folders) ────────────────────────────────
+mkdir -p "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Music" "$HOME/Pictures" "$HOME/Videos" "$HOME/Templates" "$HOME/Public" 2>/dev/null || true
+if [[ ! -f "$HOME/.config/user-dirs.dirs" && -f /usr/share/chudos/rice/xdg/user-dirs.dirs ]]; then
+	mkdir -p "$HOME/.config" 2>/dev/null || true
+	cp /usr/share/chudos/rice/xdg/user-dirs.dirs "$HOME/.config/user-dirs.dirs" 2>/dev/null || true
+fi
+if command -v xdg-user-dirs-update >/dev/null 2>&1; then
+	xdg-user-dirs-update >/dev/null 2>&1 || true
+fi
+if [[ ! -f "$HOME/.local/share/user-places.xbel" && -f /usr/share/chudos/rice/xdg/user-places.xbel ]]; then
+	mkdir -p "$HOME/.local/share" 2>/dev/null || true
+	cp /usr/share/chudos/rice/xdg/user-places.xbel "$HOME/.local/share/user-places.xbel" 2>/dev/null || true
+fi
+
+# ── wallpaper (auto-select by monitor resolution) ───────────────────────────
+if command -v chudos-wallpaper >/dev/null 2>&1; then
+	note "selecting wallpaper for monitor"
+	chudos-wallpaper --quiet >>"$log" 2>&1 || true
+elif command -v chudos-wallpaper >/dev/null 2>&1; then
+	chudos-wallpaper --quiet >>"$log" 2>&1 || true
+fi
+
+exit 0

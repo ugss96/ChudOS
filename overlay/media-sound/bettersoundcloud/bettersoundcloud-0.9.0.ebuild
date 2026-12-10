@@ -18,7 +18,7 @@ RDEPEND="
 "
 
 src_unpack() {
-	# AppImages need FUSE to execute. Extract instead so DivinityOS works without it.
+	# AppImages need FUSE to execute. Extract instead so ChudOS works without it.
 	cd "${WORKDIR}" || die
 	cp "${DISTDIR}/${A}" ./bettersoundcloud.AppImage || die "copy failed"
 	chmod +x ./bettersoundcloud.AppImage || die "chmod failed"

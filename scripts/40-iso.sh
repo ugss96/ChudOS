@@ -3,14 +3,14 @@
 #
 # Layout produced:
 #   /boot/grub/grub.cfg
-#   /boot/vmlinuz-divinityos
-#   /boot/initramfs-divinityos.img
-#   /live/divinityos.squashfs          <- the live system, also the install source
-#   /divinityos/version                <- branding, read by the live session
+#   /boot/vmlinuz-chudos
+#   /boot/initramfs-chudos.img
+#   /live/chudos.squashfs          <- the live system, also the install source
+#   /chudos/version                <- branding, read by the live session
 set -Eeuo pipefail
-DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export DIVINITYOS_ROOT
-source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
+CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export CHUDOS_ROOT
+source "${CHUDOS_ROOT}/scripts/lib/common.sh"
 
 step "iso: building live medium"
 require_root
@@ -24,11 +24,11 @@ KREL="$(cat "${BUILD_DIR}/.kernel-release" 2>/dev/null || ls "${ROOTFS_DIR}/lib/
 rm -rf "${ISO_STAGING}"
 install -d "${ISO_STAGING}/boot/grub" \
            "${ISO_STAGING}/live" \
-           "${ISO_STAGING}/divinityos"
+           "${ISO_STAGING}/chudos"
 
 # ------------------------------------------------------------ kernel ---------
 info "copying kernel ${KREL}"
-cp -f "${ROOTFS_DIR}/boot/vmlinuz-${KREL}" "${ISO_STAGING}/boot/vmlinuz-divinityos"
+cp -f "${ROOTFS_DIR}/boot/vmlinuz-${KREL}" "${ISO_STAGING}/boot/vmlinuz-chudos"
 
 # ---------------------------------------------------------- initramfs --------
 # Build inside the chroot so dracut sees the real module tree.
@@ -36,7 +36,7 @@ step "iso: building live initramfs (dracut, dmsquash-live)"
 mount_chroot
 mkdir -p "${CHROOT}/etc/dracut.conf.d"
 DRACUT_CONFDIR="$(mktemp -d "${BUILD_DIR}/dracut-conf.XXXXXX")"
-cat > "${DRACUT_CONFDIR}/divinityos-live.conf" <<EOF
+cat > "${DRACUT_CONFDIR}/chudos-live.conf" <<EOF
 add_dracutmodules+=" dmsquash-live pollcdrom "
 omit_dracutmodules+=" network-legacy "
 # Do not force proprietary NVIDIA into the live initramfs: it can black-screen
@@ -55,18 +55,18 @@ EOF
 dracut --confdir "${DRACUT_CONFDIR}" --force --no-hostonly --kver "${KREL}" \
 	--kmoddir "${CHROOT}/lib/modules/${KREL}" \
 	--fwdir "${CHROOT}/lib/firmware:/lib/firmware" \
-	"${CHROOT}/boot/initramfs-divinityos.img" \
+	"${CHROOT}/boot/initramfs-chudos.img" \
 	|| die "dracut failed"
 rm -rf "${DRACUT_CONFDIR}"
-if [[ -f "${CHROOT}/boot/initramfs-divinityos.img" ]]; then
-	cp -f "${CHROOT}/boot/initramfs-divinityos.img" "${ISO_STAGING}/boot/initramfs-divinityos.img"
-elif [[ -f "${ROOTFS_DIR}/boot/initramfs-divinityos.img" ]]; then
-	cp -f "${ROOTFS_DIR}/boot/initramfs-divinityos.img" "${ISO_STAGING}/boot/initramfs-divinityos.img"
+if [[ -f "${CHROOT}/boot/initramfs-chudos.img" ]]; then
+	cp -f "${CHROOT}/boot/initramfs-chudos.img" "${ISO_STAGING}/boot/initramfs-chudos.img"
+elif [[ -f "${ROOTFS_DIR}/boot/initramfs-chudos.img" ]]; then
+	cp -f "${ROOTFS_DIR}/boot/initramfs-chudos.img" "${ISO_STAGING}/boot/initramfs-chudos.img"
 else
 	die "initramfs not found in chroot or rootfs"
 fi
 if command -v lsinitrd >/dev/null 2>&1; then
-	if lsinitrd "${ISO_STAGING}/boot/initramfs-divinityos.img" 2>/dev/null | grep -F 'dmsquash-live-root' >/dev/null; then
+	if lsinitrd "${ISO_STAGING}/boot/initramfs-chudos.img" 2>/dev/null | grep -F 'dmsquash-live-root' >/dev/null; then
 		ok "initramfs contains dmsquash-live"
 	else
 		die "initramfs is missing dmsquash-live (live ISO would not boot)"
@@ -80,9 +80,9 @@ done
 
 # ----------------------------------------------------------- squashfs --------
 step "iso: compressing live filesystem"
-if [[ -n "${DIVINITYOS_REUSE_SQUASHFS:-}" && -f "${DIVINITYOS_REUSE_SQUASHFS}" ]]; then
-	info "reusing existing squashfs: ${DIVINITYOS_REUSE_SQUASHFS}"
-	cp -f "${DIVINITYOS_REUSE_SQUASHFS}" "${ISO_STAGING}/live/divinityos.squashfs"
+if [[ -n "${CHUDOS_REUSE_SQUASHFS:-}" && -f "${CHUDOS_REUSE_SQUASHFS}" ]]; then
+	info "reusing existing squashfs: ${CHUDOS_REUSE_SQUASHFS}"
+	cp -f "${CHUDOS_REUSE_SQUASHFS}" "${ISO_STAGING}/live/chudos.squashfs"
 else
 	# The live overlay: strip anything the live session must generate itself.
 	LIVE_ROOT="${BUILD_DIR}/live-root"
@@ -92,16 +92,16 @@ else
 	: > "${LIVE_ROOT}/etc/machine-id"
 	rm -f "${LIVE_ROOT}/etc/ssh/ssh_host_"* 2>/dev/null || true
 	# live-specific files (exclude boot/grub template; ISO staging gets the rendered grub.cfg)
-	cp -a "${DIVINITYOS_ROOT}/livecd/etc/." "${LIVE_ROOT}/etc/" 2>/dev/null || true
-	cp -a "${DIVINITYOS_ROOT}/livecd/usr/." "${LIVE_ROOT}/usr/" 2>/dev/null || true
-	chmod +x "${LIVE_ROOT}/usr/local/bin/divinityos-live-session" 2>/dev/null || true
+	cp -a "${CHUDOS_ROOT}/livecd/etc/." "${LIVE_ROOT}/etc/" 2>/dev/null || true
+	cp -a "${CHUDOS_ROOT}/livecd/usr/." "${LIVE_ROOT}/usr/" 2>/dev/null || true
+	chmod +x "${LIVE_ROOT}/usr/local/bin/chudos-live-session" 2>/dev/null || true
 
 	# The system reference must exist on every medium, even if the theme
 	# package was skipped or its merge failed. Keep it in sync with the repo
 	# copy rather than trusting whatever the last emerge left behind.
 	install -Dm0644 \
-		"${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/DIVINITYOS-INFO.txt" \
-		"${LIVE_ROOT}/usr/share/divinityos/DIVINITYOS-INFO.txt"
+		"${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/CHUDOS-INFO.txt" \
+		"${LIVE_ROOT}/usr/share/chudos/CHUDOS-INFO.txt"
 
 	# The live tree is the install source: the installer rsyncs it with
 	# --numeric-ids, so every owner here is copied to the target verbatim.
@@ -111,7 +111,7 @@ else
 	chown 0:0 "${LIVE_ROOT}" 2>/dev/null || true
 	# The build runs as root inside Docker, but the bind-mounted source tree
 	# belongs to the invoking user; use that uid, not `id -u`.
-	BUILD_UID="$(stat -c %u "${DIVINITYOS_ROOT}" 2>/dev/null || id -u)"
+	BUILD_UID="$(stat -c %u "${CHUDOS_ROOT}" 2>/dev/null || id -u)"
 	if [[ ${BUILD_UID} -ne 0 ]]; then
 		find "${LIVE_ROOT}" -xdev -uid "${BUILD_UID}" -exec chown 0:0 {} + 2>/dev/null || true
 	fi
@@ -140,8 +140,8 @@ else
 	find "${LIVE_ROOT}" -xdev -type f -name '*.pyc' -delete 2>/dev/null || true
 	# The cava visualizer was removed in r51. A reused chroot can still carry
 	# its helper or config, so make sure none of it reaches a fresh install.
-	rm -f "${LIVE_ROOT}/usr/bin/divinityos-visualizer" \
-		"${LIVE_ROOT}"/home/*/.local/bin/divinityos-visualizer 2>/dev/null || true
+	rm -f "${LIVE_ROOT}/usr/bin/chudos-visualizer" \
+		"${LIVE_ROOT}"/home/*/.local/bin/chudos-visualizer 2>/dev/null || true
 	rm -rf "${LIVE_ROOT}/etc/cava" "${LIVE_ROOT}/home/"*/.config/cava \
 		"${LIVE_ROOT}/root/.config/cava" 2>/dev/null || true
 
@@ -151,14 +151,14 @@ else
 	# sysvinit's /etc/inittab. The inittab is patched here, with a backup the
 	# installer restores so the target system boots to a normal login.
 	if [[ -f "${LIVE_ROOT}/etc/inittab" ]]; then
-		cp -a "${LIVE_ROOT}/etc/inittab" "${LIVE_ROOT}/etc/inittab.divinityos-orig"
+		cp -a "${LIVE_ROOT}/etc/inittab" "${LIVE_ROOT}/etc/inittab.chudos-orig"
 		# Autologin root on tty1..tty6: the live root password is locked, so a
 		# plain login prompt on tty2+ would be a dead end. The installer
-		# restores inittab.divinityos-orig on the target, which undoes this.
+		# restores inittab.chudos-orig on the target, which undoes this.
 		sed -i -E '/tty[1-6]/ s|(/sbin/agetty)([[:space:]])|\1 --autologin root\2|' \
 			"${LIVE_ROOT}/etc/inittab"
 		# Also give the live medium a serial console (headless installs and
-		# automated testing). The installer restores inittab.divinityos-orig.
+		# automated testing). The installer restores inittab.chudos-orig.
 		sed -i -E 's|^#s0:.*|s0:12345:respawn:/sbin/agetty --autologin root -L 115200 ttyS0 vt100|' \
 			"${LIVE_ROOT}/etc/inittab"
 	elif [[ -f "${LIVE_ROOT}/etc/init.d/agetty.tty1" ]]; then
@@ -167,25 +167,25 @@ else
 		ln -sfn /etc/init.d/agetty.tty1 "${LIVE_ROOT}/etc/runlevels/default/agetty.tty1"
 	fi
 
-	mksquashfs_root "${LIVE_ROOT}" "${ISO_STAGING}/live/divinityos.squashfs" divinityos
+	mksquashfs_root "${LIVE_ROOT}" "${ISO_STAGING}/live/chudos.squashfs" chudos
 fi
 
 # ------------------------------------------------------------- branding ------
 {
-	printf 'DIVINITYOS_VERSION=%s\n' "${DIVINITYOS_VERSION_FULL}"
-	printf 'DIVINITYOS_CODENAME=%s\n' "${DIVINITYOS_CODENAME}"
-	printf 'DIVINITYOS_KERNEL=%s\n' "${KREL}"
-	printf 'DIVINITYOS_ARCH=%s\n' "${DIVINITYOS_ARCH}"
-	printf 'DIVINITYOS_BUILD=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-} > "${ISO_STAGING}/divinityos/version"
-cp -f "${DIVINITYOS_ROOT}/branding/logo.svg" "${ISO_STAGING}/divinityos/logo.svg" 2>/dev/null || true
+	printf 'CHUDOS_VERSION=%s\n' "${CHUDOS_VERSION_FULL}"
+	printf 'CHUDOS_CODENAME=%s\n' "${CHUDOS_CODENAME}"
+	printf 'CHUDOS_KERNEL=%s\n' "${KREL}"
+	printf 'CHUDOS_ARCH=%s\n' "${CHUDOS_ARCH}"
+	printf 'CHUDOS_BUILD=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > "${ISO_STAGING}/chudos/version"
+cp -f "${CHUDOS_ROOT}/branding/logo.svg" "${ISO_STAGING}/chudos/logo.svg" 2>/dev/null || true
 
 # -------------------------------------------------------------- grub ---------
 step "iso: writing the GRUB configuration"
-VOLID="DIVINITYOS_${DIVINITYOS_VERSION//./_}"
+VOLID="CHUDOS_${CHUDOS_VERSION//./_}"
 sed -e "s|@VOLID@|${VOLID}|g" \
-    -e "s|@VERSION_FULL@|${DIVINITYOS_VERSION_FULL}|g" \
-    "${DIVINITYOS_ROOT}/livecd/boot/grub/grub.cfg" \
+    -e "s|@VERSION_FULL@|${CHUDOS_VERSION_FULL}|g" \
+    "${CHUDOS_ROOT}/livecd/boot/grub/grub.cfg" \
     > "${ISO_STAGING}/boot/grub/grub.cfg"
 
 # --------------------------------------------------------------- iso ---------
@@ -193,11 +193,11 @@ sed -e "s|@VOLID@|${VOLID}|g" \
 # us; hand-rolling them with xorriso means keeping two sets of GRUB modules in
 # sync, which is a bug factory. Extra xorriso arguments go after `--`.
 step "iso: building the hybrid image (grub-mkrescue)"
-# divinityos.squashfs can exceed 4 GiB; ISO 9660 level 3 removes the per-file limit.
+# chudos.squashfs can exceed 4 GiB; ISO 9660 level 3 removes the per-file limit.
 grub-mkrescue \
 	--output="${ISO_OUT}" \
-	--product-name="DivinityOS" \
-	--product-version="${DIVINITYOS_VERSION_FULL}" \
+	--product-name="ChudOS" \
+	--product-version="${CHUDOS_VERSION_FULL}" \
 	--iso-level 3 \
 	"${ISO_STAGING}" \
 	-- -volid "${VOLID}" \

@@ -1,0 +1,6 @@
+[General]
+Name=ChudOS
+LogoPath=/usr/share/chudos/logo.svg
+Website=https://github.com/ugss96/ChudOS
+Version=1.1 "Ashen"
+Variant=Hyprland / KDE Plasma

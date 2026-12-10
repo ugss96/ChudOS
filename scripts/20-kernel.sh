@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Stage 20 — build the DivinityOS kernel (sys-kernel/divinityos-kernel) inside the
+# Stage 20 — build the ChudOS kernel (sys-kernel/chudos-kernel) inside the
 # chroot and install it under /boot.
 set -Eeuo pipefail
-DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export DIVINITYOS_ROOT
-source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
+CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export CHUDOS_ROOT
+source "${CHUDOS_ROOT}/scripts/lib/common.sh"
 
-step "kernel: sys-kernel/divinityos-kernel (${DIVINITYOS_KERNEL_SERIES}-divinityos)"
+step "kernel: sys-kernel/chudos-kernel (${CHUDOS_KERNEL_SERIES}-chudos)"
 require_root
 assert_stage_order kernel
 trap_umount
@@ -14,49 +14,49 @@ trap_umount
 mount_chroot
 
 # Make sure the overlay inside the chroot is current.
-rm -rf "${CHROOT}/usr/local/portage/divinityos"
-cp -a "${DIVINITYOS_ROOT}/overlay" "${CHROOT}/usr/local/portage/divinityos"
+rm -rf "${CHROOT}/usr/local/portage/chudos"
+cp -a "${CHUDOS_ROOT}/overlay" "${CHROOT}/usr/local/portage/chudos"
 # Patches resolved by the fetch stage.
-install -d "${CHROOT}/var/cache/divinityos/patches"
-cp -a "${CACHE_DIR}/kernel-patches/." "${CHROOT}/var/cache/divinityos/patches/" 2>/dev/null || true
+install -d "${CHROOT}/var/cache/chudos/patches"
+cp -a "${CACHE_DIR}/kernel-patches/." "${CHROOT}/var/cache/chudos/patches/" 2>/dev/null || true
 
 # egencache so the new ebuild is visible immediately.
-chroot_sh "egencache --repo=divinityos --update --jobs=${DIVINITYOS_JOBS} >/dev/null 2>&1 || true"
+chroot_sh "egencache --repo=chudos --update --jobs=${CHUDOS_JOBS} >/dev/null 2>&1 || true"
 
 # The committed Manifests pin the base tarball and stable patch digests.
 # Regenerate the kernel Manifests here so a reused chroot sees the current
 # ebuild; this also downloads linux-6.12.tar.xz and patch-6.12.119.xz into
 # DISTDIR, which the emerge below would have done anyway.
 step "kernel: refreshing overlay manifests"
-chroot_sh 'for p in sys-kernel/divinityos-kernel-sources sys-kernel/divinityos-kernel; do
-	e=$(ls /usr/local/portage/divinityos/$p/*.ebuild 2>/dev/null | head -n1)
+chroot_sh 'for p in sys-kernel/chudos-kernel-sources sys-kernel/chudos-kernel; do
+	e=$(ls /usr/local/portage/chudos/$p/*.ebuild 2>/dev/null | head -n1)
 	[[ -n "$e" ]] && ebuild "$e" manifest >/dev/null 2>&1 || true
 done' || warn "manifest refresh reported problems"
 
 # A reused chroot still carries pre-rename legacy kernel packages. They
 # own /usr/src/linux-6.12 and /boot/vmlinuz-* with the OLD config, so the new
-# divinityos-kernel collides on install. Remove them before emerging the replacement
+# chudos-kernel collides on install. Remove them before emerging the replacement
 # (the earlier build skipped this because it never rebuilt the kernel).
-# Legacy pre-rebrand kernel cleanup removed after DivinityOS rename.
+# Legacy pre-rebrand kernel cleanup removed after ChudOS rename.
 
 step "kernel: emerging sources + kernel"
-# The DivinityOS fragment can change without an ebuild revision, so Portage would
+# The ChudOS fragment can change without an ebuild revision, so Portage would
 # otherwise keep the old kernel (and its old config). The ebuild stamps the
 # fragment hash in /boot; rebuild when that stamp is missing or stale. Old
 # images have no stamp at all, so they are rebuilt once.
-FRAGMENT="${DIVINITYOS_ROOT}/overlay/sys-kernel/divinityos-kernel/files/divinityos-fragment.config"
+FRAGMENT="${CHUDOS_ROOT}/overlay/sys-kernel/chudos-kernel/files/chudos-fragment.config"
 FRAGMENT_SHA="$(sha256sum "${FRAGMENT}" | awk '{print $1}')"
-INSTALLED_SHA="$(chroot_sh "cat /boot/divinityos-fragment.sha256 2>/dev/null || true" | tr -d '\r')"
+INSTALLED_SHA="$(chroot_sh "cat /boot/chudos-fragment.sha256 2>/dev/null || true" | tr -d '\r')"
 if [[ "${INSTALLED_SHA}" != "${FRAGMENT_SHA}" ]]; then
 	step "kernel: fragment changed, forcing a rebuild"
-	chroot_sh "emerge --quiet --unmerge sys-kernel/divinityos-kernel >/dev/null 2>&1 || true"
+	chroot_sh "emerge --quiet --unmerge sys-kernel/chudos-kernel >/dev/null 2>&1 || true"
 fi
-chroot_sh "emerge --quiet-build=y --jobs=${DIVINITYOS_JOBS} \
-	sys-kernel/divinityos-kernel-sources sys-kernel/divinityos-kernel" \
+chroot_sh "emerge --quiet-build=y --jobs=${CHUDOS_JOBS} \
+	sys-kernel/chudos-kernel-sources sys-kernel/chudos-kernel" \
 	|| die "kernel emerge failed"
 
 step "kernel: installing to /boot"
-chroot_sh "emerge --quiet-build=y sys-kernel/divinityos-kernel && \
+chroot_sh "emerge --quiet-build=y sys-kernel/chudos-kernel && \
 	eselect kernel list && \
 	ln -sfn \$(eselect kernel list | awk '/\\*/{print \$2}') /usr/src/linux 2>/dev/null || true"
 

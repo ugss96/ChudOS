@@ -1,6 +1,6 @@
-# divinityos-installer
+# chudos-installer
 
-The DivinityOS installer: one statically-ish linked binary, a keyboard, and a
+The ChudOS installer: one statically-ish linked binary, a keyboard, and a
 black terminal. It partitions a disk, unpacks the live system onto it, and
 configures the result — including GRUB and the kernel command line.
 
@@ -12,7 +12,7 @@ part of the live medium or a small external tool (`sgdisk`, `mkfs.*`, `mount`,
 ## Building
 
 ```sh
-cargo build --release          # -> target/release/divinityos-installer
+cargo build --release          # -> target/release/chudos-installer
 cargo build --release --offline   # what the ebuild does, from vendor/
 ```
 
@@ -23,13 +23,13 @@ beyond libc.
 ## Running
 
 ```sh
-divinityos-installer                    # interactive wizard
-divinityos-installer --check            # print what it can see, then exit
-divinityos-installer -c answers.toml -y # unattended install
-divinityos-installer -d                 # dry run: walk the wizard, write nothing
+chudos-installer                    # interactive wizard
+chudos-installer --check            # print what it can see, then exit
+chudos-installer -c answers.toml -y # unattended install
+chudos-installer -d                 # dry run: walk the wizard, write nothing
 ```
 
-`--config FILE --yes` is how DivinityOS CI exercises installs: the wizard is
+`--config FILE --yes` is how ChudOS CI exercises installs: the wizard is
 skipped, the summary is auto-confirmed, and every command is logged.
 
 ### Options
@@ -39,7 +39,7 @@ skipped, the summary is auto-confirmed, and every command is logged.
 | `-c`, `--config FILE` | Load answers from a TOML file (see below) and jump to the summary |
 | `-y`, `--yes` | Do not ask for the final confirmation |
 | `-d`, `--dry-run` | Run the whole pipeline but execute nothing |
-| `-l`, `--log FILE` | Command log (default `/var/log/divinityos-install.log`) |
+| `-l`, `--log FILE` | Command log (default `/var/log/chudos-install.log`) |
 | `--check` | Print disks, firmware, and install source, then exit |
 | `-h`, `--help` | Usage |
 | `-V`, `--version` | Version |
@@ -62,11 +62,11 @@ disk; the UI cannot change anything until it reports `Done` or `Failed`.
 
 Any field of `InstallConfig` may be set. Unknown keys are rejected, and missing
 keys take their defaults. A copy of the effective configuration is written to
-`/etc/divinityos/install.toml` inside the new system, so a machine can be rebuilt
+`/etc/chudos/install.toml` inside the new system, so a machine can be rebuilt
 from its own record:
 
 ```sh
-divinityos-installer --config /etc/divinityos/install.toml --yes
+chudos-installer --config /etc/chudos/install.toml --yes
 ```
 
 ```toml
@@ -79,7 +79,7 @@ luks_passphrase = "correct horse battery staple"
 esp_size_mib = 512
 swap_size_mib = 4096
 
-hostname = "divinityos"
+hostname = "chudos"
 username = "player"
 full_name = "Player One"
 user_password = "hunter2"
@@ -105,7 +105,7 @@ use_grub = true
    `Enter` (or immediately with `--yes`).
 2. **The installer never guesses a disk.** It must be selected explicitly.
 3. **Every command is logged verbatim**, and the log is copied into the new
-   system as `/var/log/divinityos-install.log`.
+   system as `/var/log/chudos-install.log`.
 4. **One code path.** The interactive wizard and `--config --yes` fill the same
    `InstallConfig` and run the same `install::run`.
 
@@ -126,8 +126,8 @@ use_grub = true
 
 ## How it is installed
 
-The installer is packaged as `app-admin/divinityos-installer`, which builds this
+The installer is packaged as `app-admin/chudos-installer`, which builds this
 crate with `cargo build --release --offline` from the vendored dependencies in
 `vendor/` (see `vendor.sh`) and installs the binary as
-`/usr/bin/divinityos-installer`. It is on the live medium and in the installed
+`/usr/bin/chudos-installer`. It is on the live medium and in the installed
 system.

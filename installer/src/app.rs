@@ -230,7 +230,7 @@ impl App {
             should_quit: false,
             dry_run,
             yes,
-            log_path: log.unwrap_or_else(|| PathBuf::from("/var/log/divinityos-install.log")),
+            log_path: log.unwrap_or_else(|| PathBuf::from("/var/log/chudos-install.log")),
             prefilled: false,
             region_source,
             list_area: None,
@@ -583,6 +583,7 @@ impl App {
             ("Discord".into(), on_off(self.cfg.install_discord).into()),
             ("OpenCode".into(), on_off(self.cfg.install_opencode).into()),
             ("Spotify".into(), on_off(self.cfg.install_spotify).into()),
+            ("BetterSoundCloud".into(), on_off(self.cfg.install_bettersoundcloud).into()),
             ("Waypaper (wallpapers)".into(), on_off(self.cfg.install_waypaper).into()),
             ("Fish shell".into(), on_off(self.cfg.install_fish).into()),
             ("Zsh shell".into(), on_off(self.cfg.install_zsh).into()),
@@ -598,10 +599,11 @@ impl App {
             3 => self.cfg.install_discord = !self.cfg.install_discord,
             4 => self.cfg.install_opencode = !self.cfg.install_opencode,
             5 => self.cfg.install_spotify = !self.cfg.install_spotify,
-            6 => self.cfg.install_waypaper = !self.cfg.install_waypaper,
-            7 => self.cfg.install_fish = !self.cfg.install_fish,
-            8 => self.cfg.install_zsh = !self.cfg.install_zsh,
-            9 => self.cfg.install_flatpak = !self.cfg.install_flatpak,
+            6 => self.cfg.install_bettersoundcloud = !self.cfg.install_bettersoundcloud,
+            7 => self.cfg.install_waypaper = !self.cfg.install_waypaper,
+            8 => self.cfg.install_fish = !self.cfg.install_fish,
+            9 => self.cfg.install_zsh = !self.cfg.install_zsh,
+            10 => self.cfg.install_flatpak = !self.cfg.install_flatpak,
             _ => {}
         }
     }

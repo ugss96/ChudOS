@@ -1,4 +1,4 @@
-# DivinityOS base set — desktop-agnostic system services and tools.
+# ChudOS base set — desktop-agnostic system services and tools.
 sys-apps/systemd-utils
 sys-apps/openrc
 sys-apps/net-tools

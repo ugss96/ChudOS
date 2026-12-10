@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=ChudOS Lock
+Description=Login screen styled like the ChudOS hyprlock screen
+Author=ChudOS
+Copyright=(c) 2026 ChudOS
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=chudos-lock
+Theme-API=2.0
+QtVersion=6

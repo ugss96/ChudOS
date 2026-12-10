@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Quick setup script for building DivinityOS in a Docker container
+# Quick setup script for building ChudOS in a Docker container
 # Run this on CachyOS (or any non-Gentoo system)
 
 set -e
 
 echo "════════════════════════════════════════════════════════════════"
-echo "  DivinityOS Container Build Setup"
+echo "  ChudOS Container Build Setup"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
 
@@ -89,14 +89,14 @@ case $choice in
         echo "  ./build.sh all"
         echo ""
         echo "When done, type 'exit' to leave the container."
-        echo "The ISO will be in build/divinityos-*.iso"
+        echo "The ISO will be in build/chudos-*.iso"
         echo ""
         read -p "Press Enter to start..."
         
         docker run -it --rm \
             --privileged \
-            -v "$(pwd):/divinityos" \
-            -w /divinityos \
+            -v "$(pwd):/chudos" \
+            -w /chudos \
             -e PS1='(gentoo-build) \u@\h:\w\$ ' \
             gentoo/stage3:latest \
             /bin/bash
@@ -119,8 +119,8 @@ echo "==> Syncing Portage tree..."
 emerge-webrsync
 echo "==> Installing build tools..."
 emerge --quiet sys-fs/squashfs-tools app-cdr/xorriso
-echo "==> Starting DivinityOS build (this takes 3-6 hours)..."
-cd /divinityos
+echo "==> Starting ChudOS build (this takes 3-6 hours)..."
+cd /chudos
 ./build.sh all
 echo ""
 echo "════════════════════════════════════════════════════════════════"
@@ -133,10 +133,10 @@ BUILDEOF
         
         docker run -it --rm \
             --privileged \
-            -v "$(pwd):/divinityos" \
-            -w /divinityos \
+            -v "$(pwd):/chudos" \
+            -w /chudos \
             gentoo/stage3:latest \
-            /divinityos/build-in-container.sh
+            /chudos/build-in-container.sh
         ;;
         
     3)
@@ -147,8 +147,8 @@ BUILDEOF
         
         docker run -it --rm \
             --privileged \
-            -v "$(pwd):/divinityos" \
-            -w /divinityos \
+            -v "$(pwd):/chudos" \
+            -w /chudos \
             -e PS1='(gentoo) \u@\h:\w\$ ' \
             gentoo/stage3:latest \
             /bin/bash
@@ -161,15 +161,15 @@ BUILDEOF
 esac
 
 echo ""
-if compgen -G 'build/divinityos-*.iso' >/dev/null; then
+if compgen -G 'build/chudos-*.iso' >/dev/null; then
     echo "════════════════════════════════════════════════════════════════"
     echo "  ✅ SUCCESS! ISO created:"
     echo "════════════════════════════════════════════════════════════════"
-    ls -lh build/divinityos-*.iso
+    ls -lh build/chudos-*.iso
     echo ""
     echo "Next steps:"
-    echo "  - Test it: qemu-system-x86_64 -m 4096 -enable-kvm -cdrom build/divinityos-*.iso -boot d"
-    echo "  - Flash to USB: sudo dd if=build/divinityos-*.iso of=/dev/sdX bs=4M status=progress"
+    echo "  - Test it: qemu-system-x86_64 -m 4096 -enable-kvm -cdrom build/chudos-*.iso -boot d"
+    echo "  - Flash to USB: sudo dd if=build/chudos-*.iso of=/dev/sdX bs=4M status=progress"
 else
     echo "No ISO found. Check the output above for errors."
 fi

@@ -1,0 +1,64 @@
+#!/bin/sh
+# chudos-portals — start the XDG portals and a polkit agent for a Wayland session.
+#
+# OpenRC has no `systemctl --user`, so the portals must be started directly.
+# Everything here is idempotent; the log lives in /tmp/chudos-portals.log.
+#
+set -u
+log=/tmp/chudos-portals.log
+printf '[%s] chudos-portals start (shell=%s)\n' "$(date +%H:%M:%S)" "${CHUDOS_SHELL:-mono}" >>"$log"
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Hyprland}"
+
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+	dbus-update-activation-environment --all >>"$log" 2>&1 || true
+	[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && \
+		dbus-update-activation-environment HYPRLAND_INSTANCE_SIGNATURE >>"$log" 2>&1 || true
+fi
+
+running() { # $1 = exact argv[0] basename
+	# `pgrep -f xdg-desktop-portal` also matches the -gtk and -hyprland
+	# implementations, and pgrep -x compares the 15-character comm name,
+	# which they all share. Scan argv[0] instead.
+	want=$1
+	for f in /proc/[0-9]*/cmdline; do
+		[ -r "$f" ] || continue
+		first=$(tr '\0' '\n' <"$f" 2>/dev/null | head -n 1)
+		[ "${first##*/}" = "$want" ] && return 0
+	done
+	return 1
+}
+
+start() { # $1 = process name, rest = command
+	name=$1; shift
+	if running "$name"; then return 0; fi
+	"$@" >>"$log" 2>&1 &
+	sleep 1
+	if running "$name"; then
+		return 0
+	fi
+	printf '[%s] %s did not stay running\n' "$(date +%H:%M:%S)" "$name" >>"$log"
+	return 1
+}
+
+# Implementations first, then the portal frontend that talks to them.
+start xdg-desktop-portal-hyprland /usr/libexec/xdg-desktop-portal-hyprland
+start xdg-desktop-portal-gtk      /usr/libexec/xdg-desktop-portal-gtk
+start xdg-desktop-portal          /usr/libexec/xdg-desktop-portal
+
+# Polkit agent.
+if ! running lxqt-policykit-agent && ! running hyprpolkitagent && \
+   ! running polkit-gnome-authentication-agent-1; then
+	if command -v lxqt-policykit-agent >/dev/null 2>&1; then
+		lxqt-policykit-agent >>"$log" 2>&1 &
+	elif command -v hyprpolkitagent >/dev/null 2>&1; then
+		hyprpolkitagent >>"$log" 2>&1 &
+	elif [ -x /usr/libexec/hyprpolkitagent ]; then
+		/usr/libexec/hyprpolkitagent >>"$log" 2>&1 &
+	elif [ -x /usr/libexec/polkit-gnome-authentication-agent-1 ]; then
+		/usr/libexec/polkit-gnome-authentication-agent-1 >>"$log" 2>&1 &
+	else
+		printf '[%s] no polkit agent installed\n' "$(date +%H:%M:%S)" >>"$log"
+	fi
+fi

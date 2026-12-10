@@ -1,4 +1,4 @@
-# DivinityOS global per-package USE tuning.
+# ChudOS global per-package USE tuning.
 
 # --- init / session ---------------------------------------------------------
 sys-auth/elogind pam policykit -acl

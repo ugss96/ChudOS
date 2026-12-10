@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="project">
+		<email>ugss96@users.noreply.github.com</email>
+		<name>ChudOS</name>
+	</maintainer>
+	<longdescription lang="en">
+		Meta-package pulling in the ChudOS base system: OpenRC, elogind,
+		NetworkManager, udev, storage tooling and diagnostics.
+	</longdescription>
+</pkgmetadata>

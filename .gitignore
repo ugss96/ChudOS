@@ -1,22 +1,20 @@
-# DivinityOS — build artifacts that must never be committed.
 
-# The whole build scratch tree (stage3, portage snapshot, chroot, rootfs, ISO).
+*~
 /build/
-*.iso
-*.iso.sha256
-
-# The Rust installer.
+# ChudOS — build artifacts that must never be committed.
+.DS_Store
+# Editor / OS noise.
+installer/.cargo/
 installer/target/
 installer/vendor/
-installer/.cargo/
-
-# Kernel patch series are fetched and pinned by kernel/fetch-patches.sh.
-kernel/patches/
+*.iso
+*.iso.sha256
 kernel/cache/
-
-# Editor / OS noise.
-*.swp
-*~
-.DS_Store
+kernel/patches/
+# Kernel patch series are fetched and pinned by kernel/fetch-patches.sh.
 __pycache__/
 *.py[cod]
+*.swp
+target/
+# The Rust installer.
+# The whole build scratch tree (stage3, portage snapshot, chroot, rootfs, ISO).

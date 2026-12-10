@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Shared shell library for the DivinityOS build pipeline.
+# Shared shell library for the ChudOS build pipeline.
 # Sourced by build.sh and by every scripts/NN-*.sh stage.
 
 # ---------------------------------------------------------------- guards -----
-[[ -n "${DIVINITYOS_COMMON_SOURCED:-}" ]] && return 0
-DIVINITYOS_COMMON_SOURCED=1
+[[ -n "${CHUDOS_COMMON_SOURCED:-}" ]] && return 0
+CHUDOS_COMMON_SOURCED=1
 
 # ---------------------------------------------------------------- output -----
 if [[ -t 1 ]]; then
@@ -21,41 +21,41 @@ info()  { printf '%s  ->%s %s\n' "${C_CYN}" "${C_RESET}" "$*" >&2; }
 ok()    { printf '%s  ok%s %s\n' "${C_GRN}" "${C_RESET}" "$*" >&2; }
 warn()  { printf '%swarn%s %s\n' "${C_YEL}" "${C_RESET}" "$*" >&2; }
 die()   { printf '%sfail%s %s\n' "${C_RED}" "${C_RESET}" "$*" >&2; exit 1; }
-debug() { [[ -n "${DIVINITYOS_DEBUG:-}" ]] && printf '%sdebug%s %s\n' "${C_DIM}" "${C_RESET}" "$*" >&2 || true; }
+debug() { [[ -n "${CHUDOS_DEBUG:-}" ]] && printf '%sdebug%s %s\n' "${C_DIM}" "${C_RESET}" "$*" >&2 || true; }
 
 # --------------------------------------------------------------- branding ----
 load_branding() {
 	# shellcheck source=/dev/null
-	source "${DIVINITYOS_ROOT}/branding/version"
+	source "${CHUDOS_ROOT}/branding/version"
 }
 
 # --------------------------------------------------------------- defaults ----
 load_branding
-: "${DIVINITYOS_ARCH:=amd64}"
-: "${DIVINITYOS_STAGE3_VARIANT:=openrc}"
-: "${DIVINITYOS_JOBS:=$(nproc 2>/dev/null || echo 4)}"
-: "${DIVINITYOS_BUILD_DIR:=${DIVINITYOS_ROOT}/build}"
-: "${DIVINITYOS_MIRROR:=https://distfiles.gentoo.org}"
-: "${DIVINITYOS_PORTAGE_MIRROR:=https://distfiles.gentoo.org}"
-: "${DIVINITYOS_LOG_LEVEL:=info}"
+: "${CHUDOS_ARCH:=amd64}"
+: "${CHUDOS_STAGE3_VARIANT:=openrc}"
+: "${CHUDOS_JOBS:=$(nproc 2>/dev/null || echo 4)}"
+: "${CHUDOS_BUILD_DIR:=${CHUDOS_ROOT}/build}"
+: "${CHUDOS_MIRROR:=https://distfiles.gentoo.org}"
+: "${CHUDOS_PORTAGE_MIRROR:=https://distfiles.gentoo.org}"
+: "${CHUDOS_LOG_LEVEL:=info}"
 
-export DIVINITYOS_ARCH DIVINITYOS_JOBS DIVINITYOS_BUILD_DIR DIVINITYOS_STAGE3_VARIANT
+export CHUDOS_ARCH CHUDOS_JOBS CHUDOS_BUILD_DIR CHUDOS_STAGE3_VARIANT
 
-BUILD_DIR="${DIVINITYOS_BUILD_DIR}"
+BUILD_DIR="${CHUDOS_BUILD_DIR}"
 CHROOT="${BUILD_DIR}/chroot"
 DL_DIR="${BUILD_DIR}/downloads"
 CACHE_DIR="${BUILD_DIR}/cache"
 ROOTFS_DIR="${BUILD_DIR}/rootfs"
 ISO_STAGING="${BUILD_DIR}/iso-staging"
-ISO_OUT="${BUILD_DIR}/${DIVINITYOS_ID:-divinityos}-${DIVINITYOS_VERSION_FULL}-${DIVINITYOS_ARCH}.iso"
+ISO_OUT="${BUILD_DIR}/${CHUDOS_ID:-chudos}-${CHUDOS_VERSION_FULL}-${CHUDOS_ARCH}.iso"
 
 # Map our arch names onto Gentoo's stage3 naming.
-case "${DIVINITYOS_ARCH}" in
+case "${CHUDOS_ARCH}" in
 	amd64) STAGE3_ARCH="amd64" ;;
 	arm64) STAGE3_ARCH="arm64" ;;
-	*)     die "unsupported DIVINITYOS_ARCH: ${DIVINITYOS_ARCH} (want amd64 or arm64)" ;;
+	*)     die "unsupported CHUDOS_ARCH: ${CHUDOS_ARCH} (want amd64 or arm64)" ;;
 esac
-STAGE3_FLAVOR="${DIVINITYOS_STAGE3_VARIANT}"
+STAGE3_FLAVOR="${CHUDOS_STAGE3_VARIANT}"
 
 # --------------------------------------------------------------- helpers -----
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -65,8 +65,8 @@ require_root() {
 }
 
 require_gentoo() {
-	[[ -f /etc/gentoo-release || -n "${DIVINITYOS_FORCE:-}" ]] && return 0
-	die "DivinityOS builds on Gentoo. Set DIVINITYOS_FORCE=1 to override (unsupported)."
+	[[ -f /etc/gentoo-release || -n "${CHUDOS_FORCE:-}" ]] && return 0
+	die "ChudOS builds on Gentoo. Set CHUDOS_FORCE=1 to override (unsupported)."
 }
 
 require_cmd() {
@@ -164,13 +164,13 @@ fetch() {
 }
 
 # ------------------------------------------------------------- overlays ------
-# Third-party ebuild repositories DivinityOS builds against. ::gentoo and our own
-# ::divinityos overlay are handled separately.
+# Third-party ebuild repositories ChudOS builds against. ::gentoo and our own
+# ::chudos overlay are handled separately.
 # Format: name|clone-url
-# Priority order (higher wins) is divinityos > gentoo > these.
-# removed because its upstream URL is currently inaccessible; DivinityOS ships
+# Priority order (higher wins) is chudos > gentoo > these.
+# removed because its upstream URL is currently inaccessible; ChudOS ships
 # sys-apps/pacman in its own overlay instead.
-DIVINITYOS_OVERLAYS=(
+CHUDOS_OVERLAYS=(
 	"guru|https://github.com/gentoo-mirror/guru.git"
 	"hyproverlay|https://codeberg.org/hyproverlay/hyproverlay.git"
 	"steam-overlay|https://github.com/anyc/steam-overlay.git"
@@ -179,7 +179,7 @@ DIVINITYOS_OVERLAYS=(
 # overlay_url <name> — print the clone URL for a known overlay.
 overlay_url() {
 	local want="$1" entry
-	for entry in "${DIVINITYOS_OVERLAYS[@]}"; do
+	for entry in "${CHUDOS_OVERLAYS[@]}"; do
 		if [[ "${entry%%|*}" == "${want}" ]]; then
 			printf '%s\n' "${entry#*|}"
 			return 0
@@ -207,14 +207,14 @@ clone_overlay() {
 # fetch_latest_stage3 — resolves the newest stage3 tarball for our arch/flavor
 # and writes its URL to stdout.
 resolve_stage3_url() {
-	local latest="${DIVINITYOS_MIRROR}/releases/${STAGE3_ARCH}/autobuilds/latest-stage3-${STAGE3_ARCH}-${STAGE3_FLAVOR}.txt"
+	local latest="${CHUDOS_MIRROR}/releases/${STAGE3_ARCH}/autobuilds/latest-stage3-${STAGE3_ARCH}-${STAGE3_FLAVOR}.txt"
 	local line
 	# The latest file is PGP-signed, so skip headers/signatures and extract the
 	# actual stage3 tarball path.
 	line="$(curl --fail --silent --show-error --location "${latest}" \
 		| grep -oE '^[0-9TZ]+/stage3-[^[:space:]]+\.tar\.(xz|zst|bz2|gz)' | head -n1)"
 	[[ -n "${line}" ]] || die "could not resolve stage3 from ${latest}"
-	printf '%s/releases/%s/autobuilds/%s\n' "${DIVINITYOS_MIRROR}" "${STAGE3_ARCH}" "${line}"
+	printf '%s/releases/%s/autobuilds/%s\n' "${CHUDOS_MIRROR}" "${STAGE3_ARCH}" "${line}"
 }
 
 # resolve_portage_url — newest portage snapshot URL.
@@ -222,7 +222,7 @@ resolve_stage3_url() {
 # distfiles.gentoo.org/snapshots/. Try the modern layout first, then the old
 # /latest/ one so custom mirrors on either layout keep working.
 resolve_portage_url() {
-	local base="${DIVINITYOS_PORTAGE_MIRROR}" dir listing file
+	local base="${CHUDOS_PORTAGE_MIRROR}" dir listing file
 	for dir in "${base}/snapshots/" "${base}/latest/" "${base}/"; do
 		listing="$(curl --fail --silent --show-error --location --max-time 60 "${dir}" 2>/dev/null)" || continue
 		file="$(printf '%s\n' "${listing}" \
@@ -237,7 +237,7 @@ resolve_portage_url() {
 
 # ------------------------------------------------------------ iso helpers ----
 mksquashfs_root() {
-	local src="$1" out="$2" label="${3:-divinityos}"
+	local src="$1" out="$2" label="${3:-chudos}"
 	require_cmd mksquashfs
 	# Prefer zstd: it decompresses fastest on the live medium. Some hosts
 	# build squashfs-tools without the zstd USE flag, so fall back to xz

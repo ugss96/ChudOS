@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=DivinityOS
-Comment=DivinityOS desktop (Hyprland, Wayland)
-Exec=/usr/bin/divinityos-session
-TryExec=/usr/bin/divinityos-session
-Type=Application
-DesktopNames=Hyprland

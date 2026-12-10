@@ -1,11 +1,11 @@
 //! Where does the system we are about to install actually live?
 //!
-//! On a DivinityOS live medium the answer is a squashfs mounted by dracut's
+//! On a ChudOS live medium the answer is a squashfs mounted by dracut's
 //! `dmsquash-live` module. In CI, and for `--check`, it can also be a
-//! directory or a tarball that someone pointed us at with DIVINITYOS_ROOTFS.
+//! directory or a tarball that someone pointed us at with CHUDOS_ROOTFS.
 //!
 //! The installer never assumes: it looks in a fixed list of places, verifies
-//! that what it found is really a DivinityOS root, and says so out loud.
+//! that what it found is really a ChudOS root, and says so out loud.
 
 use std::path::{Path, PathBuf};
 
@@ -33,22 +33,22 @@ const DIR_CANDIDATES: &[&str] = &[
     "/run/initramfs/live",
     "/run/initramfs/live/LiveOS",
     "/run/rootfs",
-    "/run/divinityos/rootfs",
+    "/run/chudos/rootfs",
     "/mnt/live",
     "/live",
 ];
 
 /// Tarballs that may hold a root filesystem, most likely first.
 const TARBALL_CANDIDATES: &[&str] = &[
-    "/run/initramfs/live/divinityos/rootfs.tar.zst",
+    "/run/initramfs/live/chudos/rootfs.tar.zst",
     "/run/initramfs/live/rootfs.tar.zst",
-    "/run/divinityos/rootfs.tar.zst",
-    "/opt/divinityos/rootfs.tar.zst",
+    "/run/chudos/rootfs.tar.zst",
+    "/opt/chudos/rootfs.tar.zst",
 ];
 
 pub fn locate() -> Result<Source> {
     // An explicit override always wins.
-    if let Some(p) = std::env::var_os("DIVINITYOS_ROOTFS") {
+    if let Some(p) = std::env::var_os("CHUDOS_ROOTFS") {
         let path = PathBuf::from(p);
         if path.is_dir() {
             return Ok(Source::Dir(path));
@@ -56,12 +56,12 @@ pub fn locate() -> Result<Source> {
         if path.is_file() {
             return Ok(Source::Tarball(path));
         }
-        bail!("DIVINITYOS_ROOTFS points at {} which does not exist", path.display());
+        bail!("CHUDOS_ROOTFS points at {} which does not exist", path.display());
     }
 
     for cand in DIR_CANDIDATES {
         let path = Path::new(cand);
-        if is_divinityos_root(path) {
+        if is_chudos_root(path) {
             return Ok(Source::Dir(path.to_path_buf()));
         }
     }
@@ -76,21 +76,21 @@ pub fn locate() -> Result<Source> {
     // Last resort: a squashfs sitting on the live medium that dracut did not
     // auto-mount. We cannot mount it here (that is the caller's job), so just
     // report it clearly.
-    for cand in ["/run/initramfs/live/live/divinityos.squashfs", "/live/divinityos.squashfs"] {
+    for cand in ["/run/initramfs/live/live/chudos.squashfs", "/live/chudos.squashfs"] {
         if Path::new(cand).is_file() {
             bail!(
                 "found the live image at {cand} but it is not mounted.\n\
                  Boot the live medium normally (the installer expects it at \
-                 /run/initramfs/live), or mount it yourself and set DIVINITYOS_ROOTFS."
+                 /run/initramfs/live), or mount it yourself and set CHUDOS_ROOTFS."
             );
         }
     }
 
-    bail!("could not find a DivinityOS root filesystem to install from")
+    bail!("could not find a ChudOS root filesystem to install from")
 }
 
-/// Is this directory plausibly a DivinityOS root?
-pub fn is_divinityos_root(path: &Path) -> bool {
+/// Is this directory plausibly a ChudOS root?
+pub fn is_chudos_root(path: &Path) -> bool {
     if !path.is_dir() {
         return false;
     }
@@ -98,19 +98,19 @@ pub fn is_divinityos_root(path: &Path) -> bool {
     if !path.join("etc").is_dir() || !path.join("usr").is_dir() {
         return false;
     }
-    // And, on DivinityOS, this one.
-    if path.join("etc/divinityos-release").is_file() {
+    // And, on ChudOS, this one.
+    if path.join("etc/chudos-release").is_file() {
         return true;
     }
     // Fall back to any os-release that mentions us.
     let os_release = path.join("etc/os-release");
     if let Ok(text) = std::fs::read_to_string(&os_release) {
-        if text.contains("ID=divinityos") || text.contains("DivinityOS") {
+        if text.contains("ID=chudos") || text.contains("ChudOS") {
             return true;
         }
     }
     // A Gentoo root with our overlay and our kernel is good enough for CI.
-    path.join("usr/local/portage/divinityos").is_dir()
+    path.join("usr/local/portage/chudos").is_dir()
 }
 
 /// One-line description for the preflight output.
@@ -128,12 +128,12 @@ pub fn describe() -> String {
 /// Mount the squashfs image from the live medium at `mountpoint`, if needed.
 pub fn ensure_mounted(mountpoint: &str) -> Result<()> {
     let mp = Path::new(mountpoint);
-    if is_divinityos_root(mp) {
+    if is_chudos_root(mp) {
         return Ok(());
     }
     std::fs::create_dir_all(mp).context("creating live mountpoint")?;
 
-    for image in ["/run/initramfs/live/live/divinityos.squashfs", "/live/divinityos.squashfs"] {
+    for image in ["/run/initramfs/live/live/chudos.squashfs", "/live/chudos.squashfs"] {
         if Path::new(image).is_file() {
             let status = std::process::Command::new("mount")
                 .args(["-t", "squashfs", "-o", "loop,ro", image, mountpoint])

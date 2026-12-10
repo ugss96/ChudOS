@@ -1,9 +1,0 @@
-{
-  "id": "divinityos-now-playing",
-  "name": "DivinityOS now playing",
-  "version": "1.0.0",
-  "author": "ugss96",
-  "description": "Publishes the current track to DivinityOS so the Super+M music card can show BetterSoundCloud songs like Spotify.",
-  "main": "index.js",
-  "permissions": ["nowPlaying"]
-}

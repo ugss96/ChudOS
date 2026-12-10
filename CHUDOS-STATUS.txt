@@ -1,0 +1,285 @@
+CHUDOS (v1.1 "Ashen") - STATUS / STRUCTURE / FIX LIST
+=========================================================
+Generated: 2026-12-08 (from current workspace state)
+Repo: /home/brah/ChudOS
+GitHub: https://github.com/ugss96/ChudOS
+
+This file explains what ChudOS is, how the repo/build works, why the
+recent ISO still looked like old "ChudOS", and exactly what must be fixed.
+
+
+1) WHAT THIS DISTRO IS
+----------------------
+- Name: ChudOS
+- Version/codename: 1.1 "Ashen" (see build.sh: CHUDOS_VERSION=1.1-Ashen)
+- Base: Gentoo-based live/installable distro (amd64)
+- Default installer: Rust TUI/GUI installer (`chudos-installer`)
+- Calamares: optional/experimental only (not default)
+- Desktop target: Hyprland + SDDM + Waybar + wofi + kitty/foot + custom
+  ChudOS theme/rice (with Plasma bits available depending on profile)
+- Live ISO: hybrid GRUB ISO with dracut + dmsquash-live
+
+
+2) REPO STRUCTURE (IMPORTANT PATHS)
+----------------------------------
+Top-level:
+- build.sh                 Main build entrypoint (fetch/bootstrap/kernel/rootfs/iso/all)
+- Makefile                 Convenience targets
+- README.md / ROADMAP.md / docs/  Project docs and release notes
+- BUILD_IN_CONTAINER.md / setup-container-build.sh  Container build helpers
+
+Build/config:
+- scripts/                 Build stages and checks
+  - 00-fetch.sh            Fetch stage0/portage/distfiles/kernel patches
+  - 10-bootstrap.sh        Bootstrap base system
+  - 20-kernel.sh           Build/install kernel
+  - 30-rootfs.sh           Build rootfs, install sets/packages, install branding/theme
+  - 40-iso.sh              Build live initramfs + squashfs + hybrid GRUB ISO
+  - 50-check.sh            Source checks
+  - lib/common.sh          Shared helpers/vars
+- config/                  Portage/package config used by build
+  - sets/desktop           Desktop package set (@desktop atoms)
+  - package.use/00-global  Global USE flags
+  - ...                    make.conf/accept_keywords/masks/unmasks/env etc.
+- kernel/                  Kernel config/patch scripts
+- livecd/                  Live boot assets (GRUB config, etc.)
+  - boot/grub/grub.cfg     Live boot menu entries
+
+Source payloads:
+- overlay/                 Local Portage overlay (ChudOS ebuilds/files)
+  - chudos-theme/chudos-theme/   THEME/RICE EBUILD (critical)
+    - chudos-theme-1.0-r53.ebuild    Current theme ebuild (installs configs/assets)
+    - files/                             Actual theme files installed to system
+      - rice/                            Hyprland/waybar/wofi/kitty/gtk/kvantum/wallpapers...
+      - sddm/chudos-lock/            SDDM login theme (ChudOS Lock)
+      - system/                          Scripts/configs (sddm conf, session, menus, wrappers)
+      - dotfiles/                        Default dotfiles profiles
+  - app-admin/chudos-installer/      Installer packaging metadata (overlay side)
+  - other ChudOS packages (base/desktop/gaming etc.)
+- installer/               Rust installer source (chudos-installer)
+  - src/install.rs         Disk partitioning/filesystems/chroot/initramfs/install logic
+  - src/main.rs, ui.rs, gui.rs, ...      TUI/GUI installer code
+- branding/                Branding assets (logos/icons)
+- assets/                  Extra images/assets
+
+Build outputs (local, root-owned in places):
+- build/rootfs/            Built target root filesystem (this is what ISO repacks)
+- build/iso-staging/       Staged ISO contents
+- build/chudos-1.1-Ashen-amd64.iso
+- build/chudos-1.1-Ashen-amd64.iso.sha256
+
+
+3) HOW THE BUILD ACTUALLY WORKS (CRITICAL)
+------------------------------------------
+Main commands:
+- ./build.sh fetch
+- ./build.sh bootstrap
+- ./build.sh kernel
+- ./build.sh rootfs
+- ./build.sh iso
+- ./build.sh all
+
+What matters most:
+- `rootfs` builds/populates build/rootfs and installs packages/sets including
+  ChudOS theme packages from the overlay.
+- `iso` DOES NOT rebuild packages and DOES NOT rebuild rootfs.
+  It repacks the EXISTING build/rootfs into:
+    - live initramfs (dracut, dmsquash-live)
+    - squashfs
+    - hybrid GRUB ISO
+- Therefore: if you changed theme files in source but did not reinstall the
+  theme into build/rootfs, `./build.sh iso` will ship OLD theme files.
+
+This is the main reason the "new ISO" still looked old.
+
+
+4) WHY THE BOOTED ISO LOOKED LIKE OLD CHUDOS
+-------------------------------------------
+Observed symptom (user report):
+- Waybar config looked old
+- Web image/logo/branding looked old
+- Cursor looked like default Hyprland cursor
+- Login screen looked like old ChudOS design
+- Felt like ChudOS reinstall with a new name
+
+Root cause:
+- The ISO was rebuilt with `sudo ./build.sh iso`, which only repacked the
+  existing build/rootfs.
+- build/rootfs still contained OLD installed theme files (from before source
+  theme updates were applied/reinstalled).
+- The installer binary fix was handled separately (manual injection needed),
+  so ISO packaging alone did not update the rootfs-installed theme.
+
+What WAS updated in that ISO:
+- ISO packaging/initramfs/live boot bits from 40-iso.sh
+- Any manually injected files (e.g. installer binary) IF you injected them
+
+What was NOT updated:
+- /etc/xdg/waybar/* inside rootfs (installed by chudos-theme)
+- SDDM theme/conf inside rootfs
+- Hyprland cursor/theme config inside rootfs
+- Wallpapers/branding installed by theme package inside rootfs
+- Any other files owned by chudos-theme package
+
+Source-of-truth theme files are in:
+- overlay/chudos-theme/chudos-theme/files/...
+but the ISO uses the INSTALLED copies inside build/rootfs.
+
+
+5) CURRENT KNOWN GOOD/FIXED SOURCE CHANGES (BUT MUST BE IN ROOTFS/ISO)
+----------------------------------------------------------------------
+Already fixed in source (commits on main, including recent ones):
+- FAT ESP label bug: mkfs.vfat label must be <= 11 chars.
+  installer/src/install.rs now uses "DIVOS" for mkfs.vfat label.
+  (Do NOT use an invalid >11-char vfat label.)
+- Live black-screen fixes in live boot path (normal boot no nvidia-drm modeset=1;
+  rescue keeps nomodeset; live NVIDIA handling adjusted).
+- Installer hardening fixes (create dirs before writes, wipefs for reused parts,
+  NVIDIA handling, Plasma fallback, etc.).
+- Desktop set/USE fixes and rootfs/ISO checks.
+
+Local source edits made in this session (verify/commit as needed):
+- overlay/.../rice/waybar/config.jsonc  (small sigil separators added)
+- overlay/.../rice/waybar/style.css     (framed/glow bar styling added)
+- overlay/.../files/system/chudos-actions (cleaner quick actions menu)
+
+These local edits will NOT appear in the ISO unless the theme is reinstalled
+into build/rootfs and ISO is rebuilt.
+
+
+6) WHAT MUST BE FIXED / DONE NEXT (IN ORDER)
+--------------------------------------------
+A. Build/install fixed installer binary into build/rootfs
+- Rebuild installer from source (DIVOS label fix):
+  CARGO_TARGET_DIR=/tmp/opencode/div-check-target cargo build --release --offline --manifest-path installer/Cargo.toml
+- Inject into rootfs BEFORE rebuilding ISO:
+  sudo install -m 0755 /tmp/opencode/div-check-target/release/chudos-installer build/rootfs/usr/bin/chudos-installer
+- Verify:
+  strings build/rootfs/usr/bin/chudos-installer | grep -m1 -o DIVOS
+
+B. Reinstall updated theme into build/rootfs (this fixes old waybar/login/cursor/logo)
+- Rsync updated theme overlay source into rootfs overlay path:
+  sudo rsync -a --delete overlay/chudos-theme/chudos-theme/ \
+    build/rootfs/usr/local/portage/chudos/chudos-theme/chudos-theme/
+- Bind mount chroot dirs and copy resolv.conf
+- chroot into build/rootfs and run:
+  ebuild /usr/local/portage/chudos/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild manifest
+  emerge --oneshot --quiet-build=y =chudos-theme/chudos-theme-1.0-r53
+- Unmount chroot dirs
+
+C. Sanity-check the rootfs actually contains the new theme files
+- sudo test -f build/rootfs/etc/sddm.conf.d/30-chudos-lock.conf
+- sudo test -d build/rootfs/usr/share/sddm/themes/chudos-lock
+- sudo test -f build/rootfs/etc/xdg/waybar/config.jsonc
+- sudo grep -n "custom/sigil-left" build/rootfs/etc/xdg/waybar/config.jsonc
+- sudo grep -n "Breeze_Light" build/rootfs/usr/share/chudos/rice/hypr/hyprland.lua (path may vary)
+- sudo grep -n "Current=chudos-lock" build/rootfs/etc/sddm.conf.d/30-chudos-lock.conf
+
+D. Rebuild ISO (repacks rootfs)
+- Keep live-black-screen safe settings in rootfs:
+  sudo rm -f build/rootfs/etc/modprobe.d/blacklist-nouveau.conf build/rootfs/etc/modprobe.d/nvidia.conf
+  printf 'options nvidia-drm modeset=0\n' | sudo tee build/rootfs/etc/modprobe.d/zz-chudos-live-nvidia.conf >/dev/null
+- Build:
+  sudo ./build.sh iso
+
+E. Copy to Ventoy and verify
+- sudo mountpoint -q /mnt/ventoy || sudo mount /dev/sdc1 /mnt/ventoy
+- sudo cp build/chudos-1.1-Ashen-amd64.iso /mnt/ventoy/chudos-1.1-Ashen-amd64.iso
+- sync
+- sha256sum build/chudos-1.1-Ashen-amd64.iso
+- sha256sum /mnt/ventoy/chudos-1.1-Ashen-amd64.iso  (must match)
+
+F. Real boot/install tests (before GitHub upload)
+- Boot from Ventoy ISO
+- Confirm login screen is ChudOS Lock (not old ChudOS lock)
+- Confirm cursor is Breeze_Light (not default Hyprland cursor)
+- Confirm Waybar is updated (sigils/framed style present)
+- Confirm wallpapers/branding are updated
+- Run installer on test disk:
+  - UEFI path must NOT fail with mkfs.vfat label length error
+  - install completes
+  - installed system boots to expected desktop/session
+
+
+7) QUICK COMMAND BLOCK (REAL SUDO TTY, FROM REPO ROOT)
+------------------------------------------------------
+cd /home/brah/ChudOS
+set -e
+
+# rebuild fixed installer (DIVOS)
+CARGO_TARGET_DIR=/tmp/opencode/div-check-target cargo build --release --offline --manifest-path installer/Cargo.toml
+strings /tmp/opencode/div-check-target/release/chudos-installer | grep -m1 -o DIVOS
+
+# refresh theme source in rootfs overlay
+sudo rsync -a --delete overlay/chudos-theme/chudos-theme/ \
+  build/rootfs/usr/local/portage/chudos/chudos-theme/chudos-theme/
+
+# mount chroot and reinstall theme
+for d in proc sys dev dev/pts; do sudo mountpoint -q "build/rootfs/$d" || sudo mount --bind "/$d" "build/rootfs/$d"; done
+sudo cp /etc/resolv.conf build/rootfs/etc/resolv.conf
+sudo chroot build/rootfs /bin/bash -lc '
+  set -e
+  ebuild /usr/local/portage/chudos/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild manifest
+  emerge --oneshot --quiet-build=y =chudos-theme/chudos-theme-1.0-r53
+'
+
+# inject fixed installer
+sudo install -m 0755 /tmp/opencode/div-check-target/release/chudos-installer build/rootfs/usr/bin/chudos-installer
+
+# sanity checks
+sudo test -f build/rootfs/etc/sddm.conf.d/30-chudos-lock.conf && echo OK-sddm-conf
+sudo test -d build/rootfs/usr/share/sddm/themes/chudos-lock && echo OK-sddm-theme
+sudo test -f build/rootfs/etc/xdg/waybar/config.jsonc && echo OK-waybar
+sudo strings build/rootfs/usr/bin/chudos-installer | grep -m1 -o DIVOS
+
+# unmount chroot
+for d in dev/pts dev sys proc; do sudo umount -l "build/rootfs/$d" 2>/dev/null || true; done
+
+# rebuild ISO
+sudo rm -f build/rootfs/etc/modprobe.d/blacklist-nouveau.conf build/rootfs/etc/modprobe.d/nvidia.conf
+printf 'options nvidia-drm modeset=0\n' | sudo tee build/rootfs/etc/modprobe.d/zz-chudos-live-nvidia.conf >/dev/null
+sudo ./build.sh iso
+
+# copy to Ventoy + verify
+sudo mountpoint -q /mnt/ventoy || sudo mount /dev/sdc1 /mnt/ventoy
+sudo cp build/chudos-1.1-Ashen-amd64.iso /mnt/ventoy/chudos-1.1-Ashen-amd64.iso
+sync
+sha256sum build/chudos-1.1-Ashen-amd64.iso
+sha256sum /mnt/ventoy/chudos-1.1-Ashen-amd64.iso
+
+
+8) KNOWN GOTCHAS / NOTES
+------------------------
+- Do NOT run build/copy as rootless no-TTY agent shell for privileged steps.
+  Use a real sudo/TTY.
+- "DIVOS" is safe for FAT label (<=11 chars). Keep it <=11 chars.
+- `build.sh iso` repacks existing rootfs; it will happily ship stale theme files.
+- build/rootfs and build outputs are root-owned.
+- Ventoy may keep old ISO files around; always verify SHA256 against build output.
+- The local ~/Downloads and ~/release-1.1 copies may be stale unless recopied.
+- Quickshell/AGS/eww are NOT wired into this build. Existing working menus are
+  wofi-based: chudos-actions / chudos-settings / chudos-bar-settings.
+- Waybar "cyber-sigil outline" can only be approximated with GTK CSS (borders,
+  shadows, separators/glyphs). True custom SVG border shapes are not supported
+  by Waybar CSS.
+
+
+9) FILES TO CHECK WHEN THEME LOOKS WRONG
+----------------------------------------
+Source (repo):
+- overlay/chudos-theme/chudos-theme/files/rice/waybar/config.jsonc
+- overlay/chudos-theme/chudos-theme/files/rice/waybar/style.css
+- overlay/chudos-theme/chudos-theme/files/rice/hypr/hyprland.lua
+- overlay/chudos-theme/chudos-theme/files/rice/gtk-*/settings.ini
+- overlay/chudos-theme/chudos-theme/files/sddm/chudos-lock/*
+- overlay/chudos-theme/chudos-theme/files/system/sddm-chudos*.conf
+- overlay/chudos-theme/chudos-theme/files/system/chudos-actions
+- overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild
+
+Installed in rootfs (what ISO actually ships):
+- build/rootfs/etc/xdg/waybar/config.jsonc
+- build/rootfs/etc/xdg/waybar/style.css
+- build/rootfs/usr/share/sddm/themes/chudos-lock/
+- build/rootfs/etc/sddm.conf.d/30-chudos-lock.conf
+- build/rootfs/usr/share/chudos/rice/... (theme-owned rice files)
+- build/rootfs/usr/bin/chudos-installer

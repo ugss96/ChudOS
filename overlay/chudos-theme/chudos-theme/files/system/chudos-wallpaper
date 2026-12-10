@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# chudos-wallpaper — select/apply the best bundled ChudOS wallpaper for the monitor.
+# Modes:
+#   chudos-wallpaper             pick best variant for current monitor, apply
+#   chudos-wallpaper --daemon    apply, then re-apply on monitor changes
+#   chudos-wallpaper --path      print selected wallpaper path
+#   chudos-wallpaper --quiet
+set -Eeuo pipefail
+
+VAR_DIR=""
+for d in "/usr/share/chudos/rice/wallpapers/variants" "${XDG_DATA_HOME:-$HOME/.local/share}/chudos/wallpapers/variants" "$HOME/.local/share/chudos/wallpapers/variants"; do
+  [[ -d "$d" ]] && VAR_DIR="$d" && break
+done
+[[ -n "$VAR_DIR" ]] || VAR_DIR="/usr/share/chudos/rice/wallpapers/variants"
+DEFAULT="/usr/share/chudos/wallpaper/chudos-wallpaper.png"
+[[ -f "$DEFAULT" ]] || DEFAULT="${XDG_DATA_HOME:-$HOME/.local/share}/chudos/wallpaper/chudos-wallpaper.png"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/chudos"
+STATE_FILE="$STATE_DIR/wallpaper"
+QUIET=0
+ACTION=apply
+
+for arg in "$@"; do
+  case "$arg" in
+    --daemon) ACTION=daemon ;;
+    --path) ACTION=path ;;
+    --quiet|-q) QUIET=1 ;;
+    --help|-h) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  esac
+done
+
+say() { (( QUIET )) || printf '%s\n' "$*"; }
+
+detect_size() {
+  local w h
+  if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    w=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0].width // empty' 2>/dev/null || true)
+    h=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0].height // empty' 2>/dev/null || true)
+    if [[ "$w" =~ ^[0-9]+$ && "$h" =~ ^[0-9]+$ && $w -gt 0 && $h -gt 0 ]]; then
+      echo "${w}x${h}"; return 0
+    fi
+  fi
+  if command -v xrandr >/dev/null 2>&1; then
+    local line
+    line=$(xrandr --current 2>/dev/null | awk '/\*/{print $1; exit}')
+    if [[ "$line" =~ ^[0-9]+x[0-9]+$ ]]; then echo "$line"; return 0; fi
+  fi
+  echo "1920x1080"
+}
+
+pick_wallpaper() {
+  local want="$1" bw="" bh=""
+  bw=${want%x*}; bh=${want#*x}
+  # exact match
+  if [[ -f "$VAR_DIR/${bw}x${bh}.png" ]]; then echo "$VAR_DIR/${bw}x${bh}.png"; return 0; fi
+  # best by aspect-ratio closeness then resolution closeness
+  local best="" best_score=99999999
+  local f fw fh score aspect_w aspect_f
+  for f in "$VAR_DIR"/*.png; do
+    [[ -f "$f" ]] || continue
+    local base
+    base=$(basename "$f" .png)
+    [[ "$base" =~ ^([0-9]+)x([0-9]+)$ ]] || continue
+    fw=${BASH_REMATCH[1]}; fh=${BASH_REMATCH[2]}
+    # score: aspect diff * 100000 + abs(width diff) + abs(height diff)
+    aspect_w=$(( bw * 1000 / (bh>0?bh:1) ))
+    aspect_f=$(( fw * 1000 / (fh>0?fh:1) ))
+    local ad=$(( aspect_w - aspect_f )); (( ad < 0 )) && ad=$(( -ad ))
+    local wd=$(( bw - fw )); (( wd < 0 )) && wd=$(( -wd ))
+    local hd=$(( bh - fh )); (( hd < 0 )) && hd=$(( -hd ))
+    score=$(( ad * 1000 + wd + hd ))
+    if (( score < best_score )); then best_score=$score; best="$f"; fi
+  done
+  if [[ -n "$best" ]]; then echo "$best"; return 0; fi
+  [[ -f "$DEFAULT" ]] && echo "$DEFAULT" && return 0
+  echo ""
+}
+
+apply_wallpaper() {
+  local png="$1"
+  [[ -n "$png" && -f "$png" ]] || return 0
+  mkdir -p "$STATE_DIR" 2>/dev/null || true
+  printf '%s\n' "$png" > "$STATE_FILE" 2>/dev/null || true
+
+  # Keep waypaper showing only the fitted wallpaper
+  local wpdir="${XDG_CONFIG_HOME:-$HOME/.config}/waypaper"
+  local showdir="$STATE_DIR/current"
+  mkdir -p "$wpdir" "$showdir" 2>/dev/null || true
+  find "$showdir" -maxdepth 1 -type l -name '*.png' -delete 2>/dev/null || true
+  ln -sf "$png" "$showdir/$(basename "$png")"
+  cat > "$wpdir/config.ini" <<CFG
+[Settings]
+language = en
+folder = $showdir
+backend = hyprpaper
+wallpaper = $png
+fill = fill
+sort = name
+color = #000000
+subfolders = False
+show_hidden = False
+show_gifs_only = False
+post_command = chudos-accent \"\$wallpaper\"
+number_of_columns = 3
+monitors = All
+show_path_in_tooltip = True
+all_subfolders = False
+zen_mode = False
+use_xdg_state = False
+CFG
+
+  if [[ -n ${WAYLAND_DISPLAY:-} ]] || pgrep -x Hyprland >/dev/null 2>&1; then
+    if command -v hyprctl >/dev/null 2>&1 && hyprctl hyprpaper listloaded >/dev/null 2>&1; then
+      hyprctl hyprpaper unload all >/dev/null 2>&1 || true
+      hyprctl hyprpaper preload "$png" >/dev/null 2>&1 || true
+      hyprctl hyprpaper wallpaper ",${png}" >/dev/null 2>&1 || true
+      say "applied via hyprpaper: $(basename "$png")"
+      return 0
+    elif command -v swaybg >/dev/null 2>&1; then
+      pkill -x swaybg >/dev/null 2>&1 || true
+      swaybg -i "$png" -m fill >/dev/null 2>&1 &
+      say "applied via swaybg: $(basename "$png")"
+      return 0
+    fi
+  fi
+  say "selected: $png"
+}
+
+run_once() {
+  local size png
+  size=$(detect_size)
+  png=$(pick_wallpaper "$size")
+  if [[ -z "$png" ]]; then
+    say "no wallpaper found"
+    exit 0
+  fi
+  apply_wallpaper "$png"
+}
+
+case "$ACTION" in
+  path)
+    size=$(detect_size); pick_wallpaper "$size" ;;
+  daemon)
+    run_once
+    # re-apply periodically (cheap) to catch monitor/resolution changes
+    while sleep 20; do run_once >/dev/null 2>&1 || true; done
+    ;;
+  apply)
+    run_once ;;
+esac

@@ -1,6 +1,6 @@
-# DivinityOS installer — convenience targets.
+# ChudOS installer — convenience targets.
 #
-#   make release    optimised binary in target/release/divinityos-installer
+#   make release    optimised binary in target/release/chudos-installer
 #   make debug      debug binary
 #   make vendor     refresh vendor/ for offline builds (needs network)
 #   make lint       clippy, warnings are errors

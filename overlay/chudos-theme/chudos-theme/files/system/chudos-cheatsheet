@@ -1,0 +1,46 @@
+#!/bin/sh
+# chudos-cheatsheet — quick keybind/help viewer (Mabox-style discoverability, ChudOS vibe).
+set -u
+sheet=$(mktemp "${TMPDIR:-/tmp}/chudos-keys.XXXXXX") || exit 1
+trap 'rm -f "$sheet"' EXIT HUP INT TERM
+cat >"$sheet" <<'EOF'
+⛧ ChudOS keybinds (Hyprland)
+
+Super+Q            Terminal (kitty)
+Super+Shift+Return Terminal (foot)
+Super+D / Super+R  App launcher
+Super+X            Quick actions
+Super+E            File manager
+Super+B            Browser
+Super+I            Settings
+Super+Shift+I      Display settings
+Super+M            Music panel
+Super+Shift+S      Screenshot region (save+copy)
+Print              Screenshot region (clipboard)
+Shift+Print        Screenshot window (clipboard)
+Super+Print        Screenshot monitor (clipboard)
+Super+V            Clipboard history
+Super+Escape       Lock screen
+Super+N            Dismiss notifications
+Super+P            Toggle panel
+Super+F            Toggle floating
+Super+Shift+F      Maximize
+Super+Space        Fullscreen
+Super+1..5         Workspaces
+Super+Shift+1..5   Move window to workspace
+Super+Tab          Previous workspace
+Super+G            Gaming status
+Super+Shift+G      Toggle MangoHUD
+Super+Ctrl+G       Gamescope session
+Super+F1           This help
+
+Media keys: volume / brightness / play-pause / next / prev
+EOF
+if command -v wofi >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+	# Show in a terminal-like wofi dmenu for quick viewing; selection does nothing.
+	wofi --dmenu --prompt "⛧ ChudOS Keybinds" --width 760 --height 520 <"$sheet" >/dev/null 2>&1 || true
+	exit 0
+fi
+printf '\n%s\n' "Press Enter to close"
+cat "$sheet"
+[ -t 0 ] && read -r _ || true

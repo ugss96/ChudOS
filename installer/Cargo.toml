@@ -1,16 +1,16 @@
 [package]
-name = "divinityos-installer"
+name = "chudos-installer"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.75"
-description = "DivinityOS installer — a black, mouse- and keyboard-driven install wizard"
+description = "ChudOS installer — a black, mouse- and keyboard-driven install wizard"
 license = "MIT"
-authors = ["The DivinityOS Project <ugss96@users.noreply.github.com>"]
-repository = "https://github.com/ugss96/DivinityOS"
+authors = ["The ChudOS Project <ugss96@users.noreply.github.com>"]
+repository = "https://github.com/ugss96/ChudOS"
 readme = "README.md"
 
 [[bin]]
-name = "divinityos-installer"
+name = "chudos-installer"
 path = "src/main.rs"
 
 [dependencies]

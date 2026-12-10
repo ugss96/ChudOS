@@ -2,11 +2,11 @@
 # Stage 00 — fetch everything the build needs: stage3, portage snapshot,
 # kernel patchset, and the Gentoo binhost index (optional).
 set -Eeuo pipefail
-DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export DIVINITYOS_ROOT
-source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
+CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export CHUDOS_ROOT
+source "${CHUDOS_ROOT}/scripts/lib/common.sh"
 
-step "fetch: DivinityOS ${DIVINITYOS_VERSION_FULL} (${DIVINITYOS_ARCH}/${DIVINITYOS_STAGE3_VARIANT})"
+step "fetch: ChudOS ${CHUDOS_VERSION_FULL} (${CHUDOS_ARCH}/${CHUDOS_STAGE3_VARIANT})"
 require_cmd curl tar sha256sum
 mkdir -p "${DL_DIR}"
 
@@ -44,13 +44,13 @@ else
 fi
 
 # ------------------------------------------------------- kernel patchset -----
-step "fetch: kernel patchset (series ${DIVINITYOS_KERNEL_SERIES})"
-bash "${DIVINITYOS_ROOT}/kernel/fetch-patches.sh" --out "${CACHE_DIR}/kernel-patches"
+step "fetch: kernel patchset (series ${CHUDOS_KERNEL_SERIES})"
+bash "${CHUDOS_ROOT}/kernel/fetch-patches.sh" --out "${CACHE_DIR}/kernel-patches"
 
 # --------------------------------------------------- third-party overlays ----
 step "fetch: third-party ebuild overlays"
 if have git; then
-	for entry in "${DIVINITYOS_OVERLAYS[@]}"; do
+	for entry in "${CHUDOS_OVERLAYS[@]}"; do
 		clone_overlay "${entry%%|*}" "${CACHE_DIR}/repos/${entry%%|*}"
 	done
 else
@@ -60,7 +60,7 @@ fi
 # ------------------------------------------------------ installer vendor -----
 step "fetch: vendoring the installer crate"
 if have cargo; then
-	bash "${DIVINITYOS_ROOT}/installer/vendor.sh" || die "cargo vendor failed"
+	bash "${CHUDOS_ROOT}/installer/vendor.sh" || die "cargo vendor failed"
 else
 	warn "cargo not found — the installer cannot be built offline"
 	warn "install dev-lang/rust (or rust-bin) and re-run ./build.sh fetch"

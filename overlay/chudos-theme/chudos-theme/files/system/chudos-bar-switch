@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+mode="${1:-toggle}"
+mkdir -p "$HOME/.config/chudos"
+case "$mode" in
+  waybar)
+    echo waybar > "$HOME/.config/chudos/bar-mode"
+    pkill -x quickshell 2>/dev/null || true
+    pkill -x waybar 2>/dev/null || true
+    nohup waybar -c "$HOME/.config/waybar/config.jsonc" -s "$HOME/.config/waybar/style.css" >/tmp/waybar.log 2>&1 & disown
+    ;;
+  quickshell|chudos)
+    echo quickshell > "$HOME/.config/chudos/bar-mode"
+    pkill -x waybar 2>/dev/null || true
+    pkill -x quickshell 2>/dev/null || true
+    nohup quickshell -p "$HOME/.config/quickshell" >/tmp/quickshell.log 2>&1 & disown
+    ;;
+  toggle)
+    if pgrep -x quickshell >/dev/null 2>&1; then exec "$0" waybar; else exec "$0" quickshell; fi
+    ;;
+  *)
+    echo "usage: chudos-bar-switch [quickshell|waybar|toggle]" >&2
+    exit 2
+    ;;
+esac

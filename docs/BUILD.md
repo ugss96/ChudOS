@@ -1,9 +1,9 @@
-# Building DivinityOS
+# Building ChudOS
 
 This is the full walkthrough for turning the source tree into
-`build/divinityos-1.034-Ashen-amd64.iso`.
+`build/chudos-1.034-Ashen-amd64.iso`.
 
-DivinityOS is a source distribution, so a cold build compiles a toolchain, a
+ChudOS is a source distribution, so a cold build compiles a toolchain, a
 kernel, a desktop and a gaming stack. Budget **several hours** and a real
 machine; the pipeline is designed for a Gentoo host with root access.
 
@@ -13,7 +13,7 @@ machine; the pipeline is designed for a Gentoo host with root access.
 
 | Requirement | Why |
 | --- | --- |
-| A **Gentoo** host (or a container that looks like one) | `build.sh` refuses other hosts unless `DIVINITYOS_FORCE=1`. |
+| A **Gentoo** host (or a container that looks like one) | `build.sh` refuses other hosts unless `CHUDOS_FORCE=1`. |
 | **root** | `bootstrap`, `kernel`, `rootfs` and `iso` mount filesystems and chroot. |
 | **~40 GB** free in the build directory | stage3 + portage snapshot + chroot + rootfs + ISO staging. |
 | **~8 GB RAM** (16 GB comfortable) | `MAKEOPTS` and `EMERGE_DEFAULT_OPTS` assume parallelism; lower them on small machines. |
@@ -32,11 +32,11 @@ kernel, the tools above, and the network.
 ## 2. Quick start
 
 ```bash
-git clone https://github.com/ugss96/DivinityOS && cd DivinityOS
+git clone https://github.com/ugss96/ChudOS && cd ChudOS
 sudo ./build.sh fetch       # stage3 + portage snapshot + kernel patchset + vendor
 sudo ./build.sh bootstrap   # unpack stage3, apply config/, emerge @world
-sudo ./build.sh kernel      # build sys-kernel/divinityos-kernel
-sudo ./build.sh rootfs      # emerge the DivinityOS sets, build the installer, apply the rice
+sudo ./build.sh kernel      # build sys-kernel/chudos-kernel
+sudo ./build.sh rootfs      # emerge the ChudOS sets, build the installer, apply the rice
 sudo ./build.sh iso         # squashfs + initramfs + hybrid GRUB image
 ```
 
@@ -49,8 +49,8 @@ sudo ./build.sh all
 Output:
 
 ```
-build/divinityos-1.034-Ashen-amd64.iso
-build/divinityos-1.034-Ashen-amd64.iso.sha256
+build/chudos-1.034-Ashen-amd64.iso
+build/chudos-1.034-Ashen-amd64.iso.sha256
 ```
 
 See also: `docs/CALAMARES-FEASIBILITY.md` for installer alternatives (Calamares).
@@ -65,22 +65,22 @@ Every knob is optional. They are read by `scripts/lib/common.sh`.
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `DIVINITYOS_ARCH` | `amd64` | Target architecture (`amd64` or `arm64`). |
-| `DIVINITYOS_STAGE3_VARIANT` | `openrc` | Which stage3 flavour to unpack (`openrc`, `systemd`, `nomultilib`). |
-| `DIVINITYOS_JOBS` | `nproc` | Parallelism for `emerge`, `make` and `egencache`. |
-| `DIVINITYOS_BUILD_DIR` | `./build` | Where the chroot, downloads, rootfs and ISO live. |
-| `DIVINITYOS_MIRROR` | `https://distfiles.gentoo.org` | Gentoo **distfiles** mirror for stage3 and the kernel tarball. |
-| `DIVINITYOS_PORTAGE_MIRROR` | `https://snapshots.gentoo.org` | Portage **snapshot** mirror. |
-| `DIVINITYOS_KERNEL_SERIES` | `6.12` | Kernel series; also selects the patchset entries to fetch. |
-| `DIVINITYOS_FORCE` | unset | Run on a non-Gentoo host (unsupported). |
-| `DIVINITYOS_DEBUG` | unset | Echo every command the pipeline runs. |
+| `CHUDOS_ARCH` | `amd64` | Target architecture (`amd64` or `arm64`). |
+| `CHUDOS_STAGE3_VARIANT` | `openrc` | Which stage3 flavour to unpack (`openrc`, `systemd`, `nomultilib`). |
+| `CHUDOS_JOBS` | `nproc` | Parallelism for `emerge`, `make` and `egencache`. |
+| `CHUDOS_BUILD_DIR` | `./build` | Where the chroot, downloads, rootfs and ISO live. |
+| `CHUDOS_MIRROR` | `https://distfiles.gentoo.org` | Gentoo **distfiles** mirror for stage3 and the kernel tarball. |
+| `CHUDOS_PORTAGE_MIRROR` | `https://snapshots.gentoo.org` | Portage **snapshot** mirror. |
+| `CHUDOS_KERNEL_SERIES` | `6.12` | Kernel series; also selects the patchset entries to fetch. |
+| `CHUDOS_FORCE` | unset | Run on a non-Gentoo host (unsupported). |
+| `CHUDOS_DEBUG` | unset | Echo every command the pipeline runs. |
 
 Example: build on a 6-core laptop from a local mirror.
 
 ```bash
-sudo DIVINITYOS_JOBS=6 \
-     DIVINITYOS_MIRROR=https://mirror.example.net/gentoo \
-     DIVINITYOS_PORTAGE_MIRROR=https://mirror.example.net/gentoo-snapshots \
+sudo CHUDOS_JOBS=6 \
+     CHUDOS_MIRROR=https://mirror.example.net/gentoo \
+     CHUDOS_PORTAGE_MIRROR=https://mirror.example.net/gentoo-snapshots \
      ./build.sh all
 ```
 
@@ -99,7 +99,7 @@ sudo DIVINITYOS_JOBS=6 \
    `kernel/patchset.conf` into `build/cache/kernel-patches/`. Entries whose hash
    column is `auto` are pinned **in place** on first fetch; a mismatch against
    an existing pin is fatal.
-4. Shallow-clones the three third-party ebuild overlays that DivinityOS builds
+4. Shallow-clones the three third-party ebuild overlays that ChudOS builds
    against — `::guru`, `::hyproverlay` and `::steam-overlay` — into
    `build/cache/repos/` (see §10).
 5. Runs `installer/vendor.sh` (`cargo generate-lockfile` + `cargo vendor`) so
@@ -112,39 +112,39 @@ Nothing needs root; downloads are resumable (`curl --continue-at -`).
 1. Unpacks the stage3 into `build/chroot` (skipping `/dev`).
 2. Unpacks the portage snapshot into `/var/db/repos/gentoo`.
 3. Installs `config/` into the chroot: `make.conf`, the `package.*` trees,
-   every `repos.conf/*.conf` (`gentoo`, `divinityos`, `guru`, `hyproverlay`,
+   every `repos.conf/*.conf` (`gentoo`, `chudos`, `guru`, `hyproverlay`,
    `steam-overlay`), `sets/`, and the `world` file.
-4. Copies the whole `overlay/` to `/usr/local/portage/divinityos` **inside** the
+4. Copies the whole `overlay/` to `/usr/local/portage/chudos` **inside** the
    chroot, and materialises the cached third-party overlays under
    `/var/db/repos/`, so `emerge` needs no host bind mounts.
 5. Mounts `/proc /sys /dev …` into the chroot, selects the
-   `divinityos:default/linux/<arch>/divinityos` profile, and emerges `@world`.
+   `chudos:default/linux/<arch>/chudos` profile, and emerges `@world`.
 
 This is the long stage: it builds the toolchain and the base system from source.
 
 ### `kernel` — `scripts/20-kernel.sh`
 
 1. Refreshes the overlay copy inside the chroot and drops the resolved patch
-   series into `/var/cache/divinityos/patches` (the eclass reads it from there).
+   series into `/var/cache/chudos/patches` (the eclass reads it from there).
 2. Runs `egencache` so the freshly-copied ebuilds are visible.
-3. Regenerates the Manifests for `sys-kernel/divinityos-kernel-sources` and
-   `sys-kernel/divinityos-kernel` with `ebuild … manifest`. The committed Manifests
+3. Regenerates the Manifests for `sys-kernel/chudos-kernel-sources` and
+   `sys-kernel/chudos-kernel` with `ebuild … manifest`. The committed Manifests
    pin `linux-6.12.tar.xz` and `patch-6.12.119.xz`; `kernel-2.eclass` unpacks
    the base tarball and applies the stable patch to reach 6.12.119.
-4. Emerges `sys-kernel/divinityos-kernel-sources` and `sys-kernel/divinityos-kernel`.
-5. Writes the installed release (e.g. `6.12.119-divinityos`) to
+4. Emerges `sys-kernel/chudos-kernel-sources` and `sys-kernel/chudos-kernel`.
+5. Writes the installed release (e.g. `6.12.119-chudos`) to
    `build/.kernel-release`.
 
 ### `rootfs` — `scripts/30-rootfs.sh`
 
 1. Refreshes the overlay and the `sets/` inside the chroot.
-2. Emerges `@base @desktop @gaming @divinityos-installer`.
+2. Emerges `@base @desktop @gaming @chudos-installer`.
 3. Builds the installer tarball from `installer/` (`Cargo.toml`, `Cargo.lock`,
    `src/`, `vendor/`, `.cargo/`) and drops it into the chroot's `DISTDIR`,
    then regenerates the installer Manifest with `scripts/lib/mkmanifest.sh`.
-4. Emerges `app-admin/divinityos-installer` (offline `cargo build --release`).
+4. Emerges `app-admin/chudos-installer` (offline `cargo build --release`).
 5. Installs branding (`os-release`, `issue`, `lsb-release`, logo).
-6. Emerges `divinityos-theme/divinityos-theme` and runs its config hook.
+6. Emerges `chudos-theme/chudos-theme` and runs its config hook.
 7. `rsync`s the chroot into `build/rootfs`, excluding `/proc /sys /dev /tmp
    /var/tmp /var/cache /usr/src` and the module build trees. `/var/db/repos`,
    including the third-party overlays, is shipped in the rootfs.
@@ -154,16 +154,16 @@ consume it.
 
 ### `iso` — `scripts/40-iso.sh`
 
-1. Copies the kernel image to `/boot/vmlinuz-divinityos`.
+1. Copies the kernel image to `/boot/vmlinuz-chudos`.
 2. Builds a live initramfs **inside the chroot** with `dracut`, enabling
    `dmsquash-live` and `pollcdrom` (see the stage script for the exact module
    and driver list).
 3. Copies `build/rootfs` to `build/live-root`, overlays `livecd/` on top, and
    patches the live getty for root autologin (both the OpenRC `agetty.tty1`
    path and the sysvinit `/etc/inittab` path; the latter is backed up as
-   `/etc/inittab.divinityos-orig`).
-4. Compresses it to `/live/divinityos.squashfs` (zstd, 1 MiB blocks).
-5. Writes `/divinityos/version` and substitutes `@VOLID@` / `@VERSION_FULL@` in
+   `/etc/inittab.chudos-orig`).
+4. Compresses it to `/live/chudos.squashfs` (zstd, 1 MiB blocks).
+5. Writes `/chudos/version` and substitutes `@VOLID@` / `@VERSION_FULL@` in
    `livecd/boot/grub/grub.cfg`.
 6. Builds a **hybrid** BIOS+UEFI image with `grub-mkrescue` and writes the
    `.sha256`.
@@ -178,7 +178,7 @@ The stages are idempotent enough to re-run individually.
 
 ```bash
 sudo ./build.sh status              # confirms the chroot exists
-sudo DIVINITYOS_DEBUG=1 ./build.sh rootfs   # or enter the chroot yourself
+sudo CHUDOS_DEBUG=1 ./build.sh rootfs   # or enter the chroot yourself
 ```
 
 There is no `enter` subcommand; mount and chroot by hand if you want a shell:
@@ -192,7 +192,7 @@ sudo chroot build/chroot /bin/bash
 
 ```bash
 make installer          # == make -C installer release
-installer/target/release/divinityos-installer --version
+installer/target/release/chudos-installer --version
 ```
 
 **Rebuild just the kernel**: `sudo ./build.sh kernel`, then `iso` (the ISO
@@ -201,22 +201,22 @@ embeds a copy of the kernel and a freshly built initramfs).
 **Re-apply the rice** inside a running system:
 
 ```bash
-sudo emerge --config divinityos-theme/divinityos-theme
-divinityos-rice --user        # for the current user
-divinityos-rice --doctor      # check what the compositor picked up
+sudo emerge --config chudos-theme/chudos-theme
+chudos-rice --user        # for the current user
+chudos-rice --doctor      # check what the compositor picked up
 ```
 
 ---
 
 ## 6. Bumping the kernel
 
-1. Edit `branding/version` → `DIVINITYOS_KERNEL_SERIES`.
+1. Edit `branding/version` → `CHUDOS_KERNEL_SERIES`.
 2. Update `kernel/patchset.conf`: change the `target-series` column and the
    `sha256` column back to `auto` for any patch that moved.
-3. Add a matching `sys-kernel/divinityos-kernel/divinityos-kernel-<PV>.ebuild` and
-   `sys-kernel/divinityos-kernel-sources/divinityos-kernel-sources-<PV>.ebuild` (bump
+3. Add a matching `sys-kernel/chudos-kernel/chudos-kernel-<PV>.ebuild` and
+   `sys-kernel/chudos-kernel-sources/chudos-kernel-sources-<PV>.ebuild` (bump
    `PV`; the eclass derives the series from it).
-4. Point the `kernel/divinityos-fragment.config` symlink at the (single) fragment —
+4. Point the `kernel/chudos-fragment.config` symlink at the (single) fragment —
    it is shared by both packages, so there is usually nothing to change.
 5. `./build.sh fetch` to re-pin the hashes, then `kernel` and `iso`.
 
@@ -227,7 +227,7 @@ Because the Manifests for the kernel packages are regenerated at build time
 
 ## 7. Offline and mirrored builds
 
-* **Stage3 + snapshot**: point `DIVINITYOS_MIRROR` / `DIVINITYOS_PORTAGE_MIRROR` at a
+* **Stage3 + snapshot**: point `CHUDOS_MIRROR` / `CHUDOS_PORTAGE_MIRROR` at a
   local mirror. `fetch` caches into `build/downloads`, so a second run is
   offline for those files.
 * **Installer**: `installer/vendor.sh` vendors the crates; the ebuild then
@@ -242,12 +242,12 @@ Because the Manifests for the kernel packages are regenerated at build time
 | Symptom | Cause / fix |
 | --- | --- |
 | `missing host tool: …` | Install the tool listed; the ISO stage needs `grub-mkrescue` and `mformat` (from `sys-boot/grub` and `sys-fs/mtools`). |
-| `DivinityOS builds on Gentoo` | You are on another distro. Set `DIVINITYOS_FORCE=1` (unsupported) or build on Gentoo. |
+| `ChudOS builds on Gentoo` | You are on another distro. Set `CHUDOS_FORCE=1` (unsupported) or build on Gentoo. |
 | `chroot not bootstrapped` | Run `./build.sh bootstrap` first. |
 | `installer/vendor is missing` | Run `./build.sh fetch` with `cargo` on `PATH`. |
 | `stage3 checksum mismatch` | A truncated download. Delete the file in `build/downloads` and re-run `fetch`. |
 | `HASH MISMATCH … refusing to continue` | Upstream rewrote a kernel patch. Review the diff and re-pin deliberately in `kernel/patchset.conf`. |
-| `could not resolve stage3` | The mirror layout changed or the network is down; try another `DIVINITYOS_MIRROR`. |
+| `could not resolve stage3` | The mirror layout changed or the network is down; try another `CHUDOS_MIRROR`. |
 | Out of disk | `./build.sh clean` removes the rootfs/ISO staging but keeps the chroot; `./build.sh distclean` removes everything. |
 
 Unmounting: every stage installs an `EXIT` trap that unmounts the chroot. If a
@@ -267,7 +267,7 @@ stage is killed hard, run `./build.sh distclean` (it umounts first) or
 | `build/rootfs/` | the exported, ready-to-install system. |
 | `build/live-root/` | `rootfs` + `livecd/` before squashfs. |
 | `build/iso-staging/` | the ISO tree handed to `grub-mkrescue`. |
-| `build/divinityos-1.034-Ashen-amd64.iso` | the deliverable. |
+| `build/chudos-1.034-Ashen-amd64.iso` | the deliverable. |
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the pieces fit together and
 [`RELEASE.md`](RELEASE.md) for the release checklist.
@@ -276,18 +276,18 @@ See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how the pieces fit together and
 
 ## 10. Ebuild repositories
 
-DivinityOS builds against five repositories. Their `repos.conf` files live in
+ChudOS builds against five repositories. Their `repos.conf` files live in
 `config/repos.conf/` and are installed into the chroot verbatim.
 
 | Repo | Location | Source | Priority | Provides |
 | --- | --- | --- | --- | --- |
 | `gentoo` | `/var/db/repos/gentoo` | rsync snapshot (unpacked by `fetch`/`bootstrap`) | `-1000` | the base system |
-| `divinityos` | `/usr/local/portage/divinityos` | this tree's `overlay/` | `100` | our kernel, sets, theme, installer |
+| `chudos` | `/usr/local/portage/chudos` | this tree's `overlay/` | `100` | our kernel, sets, theme, installer |
 | `guru` | `/var/db/repos/guru` | <https://github.com/gentoo-mirror/guru.git> | `-2000` | `mangohud`, `goverlay`, `cliphist`, `nwg-look`, `corectrl`, `lact`, `nerdfonts`, `swayimg`, … |
 | `hyproverlay` | `/var/db/repos/hyproverlay` | <https://codeberg.org/hyproverlay/hyproverlay.git> | `-2000` | `hyprland` and the `hypr*` tooling |
 | `steam-overlay` | `/var/db/repos/steam-overlay` | <https://github.com/anyc/steam-overlay.git> | `-2000` | `steam-launcher` |
 
-**Priority** is "higher wins". `divinityos` overrides everything; `gentoo` wins over
+**Priority** is "higher wins". `chudos` overrides everything; `gentoo` wins over
 the third-party overlays, so those are only ever consulted for packages the base
 system does not carry itself.
 

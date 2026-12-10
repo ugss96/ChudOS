@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=ChudOS
+Comment=ChudOS desktop (Hyprland, Wayland)
+Exec=/usr/bin/chudos-session
+TryExec=/usr/bin/chudos-session
+Type=Application
+DesktopNames=Hyprland

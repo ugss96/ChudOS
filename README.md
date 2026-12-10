@@ -1,40 +1,40 @@
 <p align="center">
-  <img src="assets/divinityos-cobweb-logo-512.png" alt="DivinityOS pentagram logo" width="160" />
+  <img src="assets/chudos-cobweb-logo-512.png" alt="ChudOS pentagram logo" width="160" />
 </p>
 
-# DivinityOS
+# ChudOS
 
 A lightweight, source-built gaming operating system based on **Gentoo** (OpenRC), with its own kernel, installer, and Deep Black desktop experience for **Hyprland** and **regular Plasma**.
 
 | | |
 |---|---|
 | **Version** | 1.1 (Ashen) |
-| **Base** | Gentoo (OpenRC + elogind, DivinityOS overlay/profile) |
-| **Kernel** | `sys-kernel/divinityos-kernel` — 6.12.119 LTS + gaming-oriented tuning, `-divinityos` localversion |
+| **Base** | Gentoo (OpenRC + elogind, ChudOS overlay/profile) |
+| **Kernel** | `sys-kernel/chudos-kernel` — 6.12.119 LTS + gaming-oriented tuning, `-chudos` localversion |
 | **Init** | OpenRC (default) |
 | **Desktops** | Hyprland with the monochrome rice (default); regular Plasma (Wayland) is an opt-in profile |
-| **Installer** | `divinityos-installer` — custom Rust TUI/GUI wizard with session profiles and feature/app customization |
+| **Installer** | `chudos-installer` — custom Rust TUI/GUI wizard with session profiles and feature/app customization |
 | **Filesystem** | btrfs (default, subvolumes), ext4, xfs; LUKS2 option |
 | **Bootloader** | GRUB2 (BIOS + UEFI) |
 | **Arch** | amd64 (64-bit image, `ABI_X86="64"`) |
-| **ISO** | `divinityos-1.1-Ashen-amd64.iso` |
+| **ISO** | `chudos-1.1-Ashen-amd64.iso` |
 
-**`v1.1` is a fresh DivinityOS ISO.** It carries the full DivinityOS rebrand (renamed repo, binaries, configs, installer, and assets), the pentagram fastfetch logo, lightweight quick actions/cheatsheet menus, and compatibility fallbacks for mixed installs. Existing systems can pull source changes with `sudo divinityos-update` after switching to the DivinityOS repo.
+**`v1.1` is a fresh ChudOS ISO.** It carries the full ChudOS rebrand (renamed repo, binaries, configs, installer, and assets), the pentagram fastfetch logo, lightweight quick actions/cheatsheet menus, and compatibility fallbacks for mixed installs. Existing systems can pull source changes with `sudo chudos-update` after switching to the ChudOS repo.
 
-DivinityOS aims for a fast, gaming-focused desktop with one consistent greyscale look — floating rounded top-bar capsules, near-opaque panels and rounded windows — prebuilt desktop/gaming essentials, and a simple update flow on top of Gentoo/Portage.
+ChudOS aims for a fast, gaming-focused desktop with one consistent greyscale look — floating rounded top-bar capsules, near-opaque panels and rounded windows — prebuilt desktop/gaming essentials, and a simple update flow on top of Gentoo/Portage.
 
 ## What’s in 1.1
 
-- **Clean rebuild:** built from a fresh stage3 chroot populated only from this repository, so no maintainer accounts, browser profiles, game saves or local overrides are baked into the image. The theme is `divinityos-theme-1.0-r52` with `divinityos-theme-1.0-r49` installers still upgradeable via `sudo divinityos-update`.
-- **Hyprland config that actually loads:** Hyprland 0.57 reads `~/.config/hypr/hyprland.lua` and ignores `hyprland.conf`. The rice is now a Lua config plus a `divinityos-colors.lua` palette module, with `~/.config/hypr/local.lua` loaded for personal tweaks.
-- **Session reliability:** SDDM shows exactly the one session chosen in the installer (DivinityOS or regular Plasma), seeded in `/var/lib/sddm/state.conf`. Portals and a polkit agent start from `divinityos-portals` on OpenRC; `divinityos-session` applies the rice before launch; waybar and fastfetch have system-wide fallbacks and reliable autostart.
-- **One look, no appearance page:** the refined Ashen greyscale rice — floating rounded top-bar capsules on a near-opaque bar, rounded windows — is the only DivinityOS appearance and is applied to every install. `divinityos-dotfiles` remains available for advanced users but the installer no longer asks.
+- **Clean rebuild:** built from a fresh stage3 chroot populated only from this repository, so no maintainer accounts, browser profiles, game saves or local overrides are baked into the image. The theme is `chudos-theme-1.0-r52` with `chudos-theme-1.0-r49` installers still upgradeable via `sudo chudos-update`.
+- **Hyprland config that actually loads:** Hyprland 0.57 reads `~/.config/hypr/hyprland.lua` and ignores `hyprland.conf`. The rice is now a Lua config plus a `chudos-colors.lua` palette module, with `~/.config/hypr/local.lua` loaded for personal tweaks.
+- **Session reliability:** SDDM shows exactly the one session chosen in the installer (ChudOS or regular Plasma), seeded in `/var/lib/sddm/state.conf`. Portals and a polkit agent start from `chudos-portals` on OpenRC; `chudos-session` applies the rice before launch; waybar and fastfetch have system-wide fallbacks and reliable autostart.
+- **One look, no appearance page:** the refined Ashen greyscale rice — floating rounded top-bar capsules on a near-opaque bar, rounded windows — is the only ChudOS appearance and is applied to every install. `chudos-dotfiles` remains available for advanced users but the installer no longer asks.
 - **Installer:** desktop profile choices are Hyprland, regular Plasma and TTY-only; the chosen session is seeded for the installed user. Plasma comes from the opt-in `@plasma` set and is removed from non-Plasma installs. The progress panel lists finished stages at 100%, shows the real stage count, and no helper command can paint over the TUI.
-- **Fixes:** repaired `divinityos-theme` merge collisions that could leave an ISO without `divinityos-shell`, waybar config, portal prefs or dark-mode defaults; portal overrides live under `/etc/xdg-desktop-portal`.
-- **Settings/devices:** `divinityos-settings` launcher; under Hyprland use `wdisplays` and compositor device tools (KDE device panels require a Plasma session).
-- **Branding & theme:** soft-white spiderweb DivinityOS logo and DivinityOS identity (no Gentoo welcome/identity leaks). Refined Ashen greyscale parity across Hyprland and regular Plasma (#000000 base, #D8D8D8 text, #E8E8E8 accents, #7A7A7A dim); translucent kitty (opacity 0.82, `auto` fonts) with a chafa-symbol cobweb fastfetch card, and `Super+Shift+S` screenshot snips.
-- **Hyprland UI:** near-opaque top bar (waybar) — left: clickable workspace boxes and window title; centre: mpris pill (icon, title and artist only — no stuck track time, no playlist name) that follows Spotify first and then BetterSoundCloud, and toggles the music dropdown; right: ▧ waypaper, ⟳ update badge, clock, tray, ▾ performance, ⏻ power. `divinityos-menu` backs Super+D / Super+R, Super+M toggles a compact 340×340 music card with lightly frosted cover art, a spinning vinyl whose centre label is the current cover, bold pure black/white title/artist at the top left, an elapsed/total progress bar with borderless playback buttons directly beneath it, and a slim flat vertical volume bar on the right edge. `divinityos-stats` opens the corner performance panel. Both dropdowns dismiss on outside click.
-- **Updates & packaging:** updates are not automatic — run `sudo divinityos-update` yourself when the Waybar badge appears. `divinityos-update` handles sync/@world/depclean/config/kernel+GRUB/flatpak/rice. Gentoo x86-64-v3 binpkgs are used by default via `--getbinpkg`, with `--fast`, `--strict-use`, `--buildpkg` and `--no-compile` controls; third-party overlays ship in the image so @world stays resolvable.
+- **Fixes:** repaired `chudos-theme` merge collisions that could leave an ISO without `chudos-shell`, waybar config, portal prefs or dark-mode defaults; portal overrides live under `/etc/xdg-desktop-portal`.
+- **Settings/devices:** `chudos-settings` launcher; under Hyprland use `wdisplays` and compositor device tools (KDE device panels require a Plasma session).
+- **Branding & theme:** soft-white spiderweb ChudOS logo and ChudOS identity (no Gentoo welcome/identity leaks). Refined Ashen greyscale parity across Hyprland and regular Plasma (#000000 base, #D8D8D8 text, #E8E8E8 accents, #7A7A7A dim); translucent kitty (opacity 0.82, `auto` fonts) with a chafa-symbol cobweb fastfetch card, and `Super+Shift+S` screenshot snips.
+- **Hyprland UI:** near-opaque top bar (waybar) — left: clickable workspace boxes and window title; centre: mpris pill (icon, title and artist only — no stuck track time, no playlist name) that follows Spotify first and then BetterSoundCloud, and toggles the music dropdown; right: ▧ waypaper, ⟳ update badge, clock, tray, ▾ performance, ⏻ power. `chudos-menu` backs Super+D / Super+R, Super+M toggles a compact 340×340 music card with lightly frosted cover art, a spinning vinyl whose centre label is the current cover, bold pure black/white title/artist at the top left, an elapsed/total progress bar with borderless playback buttons directly beneath it, and a slim flat vertical volume bar on the right edge. `chudos-stats` opens the corner performance panel. Both dropdowns dismiss on outside click.
+- **Updates & packaging:** updates are not automatic — run `sudo chudos-update` yourself when the Waybar badge appears. `chudos-update` handles sync/@world/depclean/config/kernel+GRUB/flatpak/rice. Gentoo x86-64-v3 binpkgs are used by default via `--getbinpkg`, with `--fast`, `--strict-use`, `--buildpkg` and `--no-compile` controls; third-party overlays ship in the image so @world stays resolvable.
 
 > **Plasma & X11:** regular Plasma 6.8.3 in this image is **Wayland-only** (`startplasma-wayland`, no `startplasma-x11` / Plasma X11 session). X11 Plasma is not available in 1.1 without adding X11 session packages.
 
@@ -42,12 +42,12 @@ DivinityOS aims for a fast, gaming-focused desktop with one consistent greyscale
 
 The Deep Black base and grey text ramp never change, so CJK glyphs and kaomoji stay readable on every wallpaper. Only accents follow the colourway:
 
-- **Automatic:** waypaper runs `divinityos-accent "$wallpaper"` after each wallpaper change. It extracts a bright, saturated colour and retints Hyprland borders, waybar, GTK 3/4, kitty, wofi and Spicetify.
-- **Signature crimson:** `divinityos-accent --apply /usr/share/divinityos/colourways/divinityos-crimson.json`
-- **Any colour:** `divinityos-accent --apply '#ee0001'`
-- **Back to Ashen soft-white:** `divinityos-accent --reset`
+- **Automatic:** waypaper runs `chudos-accent "$wallpaper"` after each wallpaper change. It extracts a bright, saturated colour and retints Hyprland borders, waybar, GTK 3/4, kitty, wofi and Spicetify.
+- **Signature crimson:** `chudos-accent --apply /usr/share/chudos/colourways/chudos-crimson.json`
+- **Any colour:** `chudos-accent --apply '#ee0001'`
+- **Back to Ashen soft-white:** `chudos-accent --reset`
 
-Presets live in `overlay/divinityos-theme/divinityos-theme/files/colourways/` and install to `/usr/share/divinityos/colourways/`.
+Presets live in `overlay/chudos-theme/chudos-theme/files/colourways/` and install to `/usr/share/chudos/colourways/`.
 
 ## Recent desktop implementations (theme r41–r52)
 
@@ -60,13 +60,13 @@ Presets live in `overlay/divinityos-theme/divinityos-theme/files/colourways/` an
 - **Long titles:** a title too wide for the card wraps onto a second line instead of being cut off.
 - **Centred music pill:** the Spotify MPRIS pill sits alone at the centre of the top bar and shows only icon, title and artist. No audio visualizer is installed.
 - **Cleaner updater:** retired Vesktop entries are removed from custom Portage sets as well as `world`, so `@world` stops reinstalling it and the update badge clears after a successful run.
-- **Packaging:** these changes ship in `divinityos-theme-1.0-r52`; theme r46 also added animation to floating window toggles.
+- **Packaging:** these changes ship in `chudos-theme-1.0-r52`; theme r46 also added animation to floating window toggles.
 
 ## Screenshots
 
 | Terminal | Top bar |
 |---|---|
-| ![DivinityOS fastfetch card and health check](docs/screenshots/01-terminal.png) | ![Waybar](docs/screenshots/02-waybar.png) |
+| ![ChudOS fastfetch card and health check](docs/screenshots/01-terminal.png) | ![Waybar](docs/screenshots/02-waybar.png) |
 
 | Music card | Music over wallpaper |
 |---|---|
@@ -81,37 +81,37 @@ Presets live in `overlay/divinityos-theme/divinityos-theme/files/colourways/` an
 - **Two desktop experiences:** Hyprland (Wayland) by default, with regular Plasma available through the opt-in profile.
 - **Gaming-oriented stack:** gamescope, gamemode, MangoHud, vkBasalt, vkd3d-proton, Lutris, Heroic, PipeWire/WirePlumber, Vulkan/Mesa tooling (and NVIDIA driver support option).
 - **Prebuilt essentials:** Firefox, Discord, OpenCode, Spotify, BetterSoundCloud (ad-free SoundCloud client), Dolphin, kitty, waybar, wofi, mako, mpv/imv and more (no compile during install for included apps).
-- **Music everywhere:** the Super+M card and vinyl show Spotify first, then fall back to BetterSoundCloud tracks through a small bundled bridge; BetterSoundCloud itself ships a matching black/JetBrains Mono DivinityOS theme with Discord-level compositor transparency.
-- **DivinityOS tooling:** `divinityos-installer`, `divinityos-update`, `divinityos-rice`, `divinityos-fastfetch`, `divinityos-shell`, `divinityos-session`, `divinityos-wallpaper`, `divinityos-shot`, `divinityos-gaming`, `divinityos-plasma-setup`, `divinityos-settings`.
+- **Music everywhere:** the Super+M card and vinyl show Spotify first, then fall back to BetterSoundCloud tracks through a small bundled bridge; BetterSoundCloud itself ships a matching black/JetBrains Mono ChudOS theme with Discord-level compositor transparency.
+- **ChudOS tooling:** `chudos-installer`, `chudos-update`, `chudos-rice`, `chudos-fastfetch`, `chudos-shell`, `chudos-session`, `chudos-wallpaper`, `chudos-shot`, `chudos-gaming`, `chudos-plasma-setup`, `chudos-settings`.
 
 ## Install
 
-Download the latest release ISO (split parts + checksums): **[Releases](https://github.com/ugss96/DivinityOS/releases)**
+Download the latest release ISO (split parts + checksums): **[Releases](https://github.com/ugss96/ChudOS/releases)**
 
 Reassemble and verify (Linux/macOS):
 ```bash
-cat divinityos-1.1-Ashen-amd64.iso.part-* > divinityos-1.1-Ashen-amd64.iso
+cat chudos-1.1-Ashen-amd64.iso.part-* > chudos-1.1-Ashen-amd64.iso
 sha256sum -c SHA256SUMS.txt
 ```
 
 Windows (PowerShell/CMD):
 ```bat
-copy /b divinityos-1.1-Ashen-amd64.iso.part-* divinityos-1.1-Ashen-amd64.iso
+copy /b chudos-1.1-Ashen-amd64.iso.part-* chudos-1.1-Ashen-amd64.iso
 ```
 
 Flash with Ventoy, Rufus, balenaEtcher, or `dd` (UEFI supported). Boot the live medium and run:
 ```bash
-divinityos-installer
+chudos-installer
 ```
 
 Unattended install:
 ```bash
-divinityos-installer -c /etc/divinityos/install.toml -y
+chudos-installer -c /etc/chudos/install.toml -y
 ```
 
 ## Package management & updates
 
-DivinityOS uses **Portage** (Gentoo) and **OpenRC**. The Gentoo **x86-64-v3 binhost is configured by default** with source fallback: `emerge` prefers matching prebuilt binaries and builds from source when a binary does not match.
+ChudOS uses **Portage** (Gentoo) and **OpenRC**. The Gentoo **x86-64-v3 binhost is configured by default** with source fallback: `emerge` prefers matching prebuilt binaries and builds from source when a binary does not match.
 
 ```bash
 sudo emerge --sync
@@ -121,12 +121,12 @@ sudo emerge -avuDN @world
 
 One-command updater:
 ```bash
-sudo divinityos-update           # sync, update world, depclean, config updates, flatpak, rice
-sudo divinityos-update --check   # dry run
+sudo chudos-update           # sync, update world, depclean, config updates, flatpak, rice
+sudo chudos-update --check   # dry run
 ```
 
-- Enabled repos in image config: `gentoo`, `divinityos` (local overlay), and the three third-party overlays (`guru`, `hyproverlay`, `steam-overlay`), which ship in the image and stay enabled on installed systems.
-- See installed docs: `/usr/share/divinityos/DIVINITYOS-INFO.txt`
+- Enabled repos in image config: `gentoo`, `chudos` (local overlay), and the three third-party overlays (`guru`, `hyproverlay`, `steam-overlay`), which ship in the image and stay enabled on installed systems.
+- See installed docs: `/usr/share/chudos/CHUDOS-INFO.txt`
 
 ## Steam / 32-bit note
 
@@ -138,12 +138,12 @@ This image is **64-bit only** (no multilib runtime shipped). Native 32-bit Steam
 ## Repository layout
 
 ```text
-DivinityOS/
+ChudOS/
 ├── build.sh                  # build entry point
 ├── config/                   # Portage config, repos, sets, profile bits
 ├── kernel/                   # kernel config/patchset
-├── overlay/                  # DivinityOS Gentoo overlay (ebuilds, theme/rice, tools)
-├── installer/                # Rust installer (divinityos-installer)
+├── overlay/                  # ChudOS Gentoo overlay (ebuilds, theme/rice, tools)
+├── installer/                # Rust installer (chudos-installer)
 ├── livecd/                   # live-medium overlay
 ├── branding/                 # os-release, logos, version, issue
 ├── scripts/                  # build pipeline stages (00-fetch … 50-check)
@@ -152,28 +152,28 @@ DivinityOS/
 
 ## Building (from source)
 
-DivinityOS is built on a Gentoo-capable host with the required tools and disk space.
+ChudOS is built on a Gentoo-capable host with the required tools and disk space.
 
 ```bash
-git clone https://github.com/ugss96/DivinityOS && cd DivinityOS
+git clone https://github.com/ugss96/ChudOS && cd ChudOS
 sudo ./build.sh fetch      # stage3, snapshots, overlays, patchset, vendor deps
 sudo ./build.sh bootstrap  # unpack/apply config/base system
-sudo ./build.sh kernel     # build divinityos-kernel
+sudo ./build.sh kernel     # build chudos-kernel
 sudo ./build.sh rootfs     # emerge sets, installer, rice, branding
 sudo ./build.sh iso        # squashfs/initramfs/GRUB hybrid ISO
 # or
 sudo ./build.sh all
 ```
 
-Output: `build/divinityos-1.1-Ashen-amd64.iso`
+Output: `build/chudos-1.1-Ashen-amd64.iso`
 
-See [`docs/BUILD.md`](docs/BUILD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/RELEASE.md`](docs/RELEASE.md) for details. If you are maintaining DivinityOS or pushing out updates, start with [`docs/MAINTENANCE.txt`](docs/MAINTENANCE.txt).
+See [`docs/BUILD.md`](docs/BUILD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/RELEASE.md`](docs/RELEASE.md) for details. If you are maintaining ChudOS or pushing out updates, start with [`docs/MAINTENANCE.txt`](docs/MAINTENANCE.txt).
 
 ## Design rules
 
 1. **Everything is an ebuild where practical.** System components and theme are packaged in the overlay.
 2. **No silent patching.** Kernel patch sources/hashes are tracked and verified.
-3. **The rice is a package.** `divinityos-theme`/`divinityos-rice` can re-apply the look idempotently.
+3. **The rice is a package.** `chudos-theme`/`chudos-rice` can re-apply the look idempotently.
 4. **Installer installs the built system.** The live/install flow uses the produced rootfs + your choices.
 
 ## Roadmap

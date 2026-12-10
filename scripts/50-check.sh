@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Stage 99 — integrity checks across the tree. Run before a release.
 set -Eeuo pipefail
-DIVINITYOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export DIVINITYOS_ROOT
-source "${DIVINITYOS_ROOT}/scripts/lib/common.sh"
+CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export CHUDOS_ROOT
+source "${CHUDOS_ROOT}/scripts/lib/common.sh"
 
-step "check: DivinityOS ${DIVINITYOS_VERSION_FULL}"
+step "check: ChudOS ${CHUDOS_VERSION_FULL}"
 fail=0
 note() { printf '  %-6s %s\n' "$1" "$2" >&2; }
 bad()  { note FAIL "$1"; fail=$((fail + 1)); }
@@ -14,28 +14,28 @@ good() { note ok   "$1"; }
 # 1. every package directory has a Manifest and a metadata.xml
 while IFS= read -r e; do
 	d="$(dirname -- "$e")"
-	rel="${d#${DIVINITYOS_ROOT}/}"
+	rel="${d#${CHUDOS_ROOT}/}"
 	if [[ -f "${d}/Manifest" ]]; then good "Manifest ${rel}"
 	elif grep -qE '^SRC_URI=""' "$e" 2>/dev/null; then
 		# A no-distfile ebuild (SRC_URI="") needs no Manifest: there is nothing
-		# to checksum. The divinityos-theme package installs only in-tree files.
+		# to checksum. The chudos-theme package installs only in-tree files.
 		good "Manifest not required (no SRC_URI) ${rel}"
 	else bad "missing Manifest in ${rel}"; fi
 	if [[ -f "${d}/metadata.xml" ]]; then good "metadata ${rel}"
 	else bad "missing metadata.xml in ${rel}"; fi
-done < <(find "${DIVINITYOS_ROOT}/overlay" -mindepth 3 -maxdepth 3 -name '*.ebuild' | sort)
+done < <(find "${CHUDOS_ROOT}/overlay" -mindepth 3 -maxdepth 3 -name '*.ebuild' | sort)
 
 # 2. branding consistency
-if grep -q "ID=${DIVINITYOS_ID}" "${DIVINITYOS_ROOT}/branding/os-release"; then good "os-release ID"
+if grep -q "ID=${CHUDOS_ID}" "${CHUDOS_ROOT}/branding/os-release"; then good "os-release ID"
 else bad "os-release ID mismatch"; fi
 
 # 3. kernel patchset is pinned
 # Format: name | url | sha256 | target-series | description
-# An empty patchset is valid: DivinityOS prefers a stock LTS kernel over carrying a
+# An empty patchset is valid: ChudOS prefers a stock LTS kernel over carrying a
 # patch it cannot explain. What must never happen is an entry that is missing
 # its URL or hash, because fetch-patches.sh would then either fail at build
 # time or silently skip the patch.
-patch_entries="$(grep -vE '^[[:space:]]*(#|$)' "${DIVINITYOS_ROOT}/kernel/patchset.conf" || true)"
+patch_entries="$(grep -vE '^[[:space:]]*(#|$)' "${CHUDOS_ROOT}/kernel/patchset.conf" || true)"
 if [[ -z "$patch_entries" ]]; then
 	good "patchset empty (stock LTS, no patches)"
 elif grep -qvE '^[a-zA-Z0-9_.-]+\|https?://[^|]+\|[0-9a-f]{64}\|[^|]+\|.+' <<<"$patch_entries"; then
@@ -45,68 +45,68 @@ else
 fi
 
 # 3b. the single-source-of-truth symlinks resolve
-for link in desktop kernel/divinityos-fragment.config; do
-	if [[ -e "${DIVINITYOS_ROOT}/${link}" ]]; then good "symlink ${link}"
+for link in desktop kernel/chudos-fragment.config; do
+	if [[ -e "${CHUDOS_ROOT}/${link}" ]]; then good "symlink ${link}"
 	else bad "broken symlink ${link}"; fi
 done
 
 # 4. installer crate parses
 if have cargo; then
-	if cargo metadata --manifest-path "${DIVINITYOS_ROOT}/installer/Cargo.toml" --format-version 1 >/dev/null 2>&1; then
+	if cargo metadata --manifest-path "${CHUDOS_ROOT}/installer/Cargo.toml" --format-version 1 >/dev/null 2>&1; then
 		good "installer Cargo.toml"
 	else bad "installer Cargo.toml invalid"; fi
 else note skip "cargo not installed"; fi
 
 # 5. shell syntax (scripts/, kernel/fetch-patches.sh, installer/vendor.sh, build.sh)
 while IFS= read -r s; do
-	if bash -n "${s}"; then good "sh ${s#${DIVINITYOS_ROOT}/}"
-	else bad "sh syntax ${s#${DIVINITYOS_ROOT}/}"; fi
+	if bash -n "${s}"; then good "sh ${s#${CHUDOS_ROOT}/}"
+	else bad "sh syntax ${s#${CHUDOS_ROOT}/}"; fi
 done < <(
 	{
 		# installer/vendor is third-party source, checked in verbatim
 		# (some upstreams ship CRLF scripts). It is not ours to rewrite.
-		find "${DIVINITYOS_ROOT}" \
-			\( -path "${DIVINITYOS_ROOT}/build" -o -path "${DIVINITYOS_ROOT}/installer/vendor" \) -prune \
+		find "${CHUDOS_ROOT}" \
+			\( -path "${CHUDOS_ROOT}/build" -o -path "${CHUDOS_ROOT}/installer/vendor" \) -prune \
 			-o -name '*.sh' -print
-		printf '%s\n' "${DIVINITYOS_ROOT}/build.sh"
+		printf '%s\n' "${CHUDOS_ROOT}/build.sh"
 	} | sort -u
 )
 
 # 6. required rice files exist
-for f in desktop/hypr/hyprland.lua desktop/hypr/divinityos-colors.lua desktop/waybar/config.jsonc desktop/wofi/config; do
-	[[ -f "${DIVINITYOS_ROOT}/${f}" ]] && good "rice ${f}" || bad "missing rice file ${f}"
+for f in desktop/hypr/hyprland.lua desktop/hypr/chudos-colors.lua desktop/waybar/config.jsonc desktop/wofi/config; do
+	[[ -f "${CHUDOS_ROOT}/${f}" ]] && good "rice ${f}" || bad "missing rice file ${f}"
 done
-grep -Fq 'org.mpris.MediaPlayer2.divinityos' "${DIVINITYOS_ROOT}/desktop/hypr/hyprland.lua" \
+grep -Fq 'org.mpris.MediaPlayer2.chudos' "${CHUDOS_ROOT}/desktop/hypr/hyprland.lua" \
 	&& good "hyprland autostarts the mpris pill bridge" \
 	|| bad "hyprland mpris bridge autostart missing"
 
 # 7. regressions that broke the 1.01 release: CPU-FLAGS binaries and overlays
-if grep -q 'dev-python/numpy dev-cpp/eigen' "${DIVINITYOS_ROOT}/scripts/30-rootfs.sh"; then
+if grep -q 'dev-python/numpy dev-cpp/eigen' "${CHUDOS_ROOT}/scripts/30-rootfs.sh"; then
 	good "CPU_FLAGS-sensitive packages rebuilt"
 else bad "no CPU_FLAGS-sensitive rebuild in 30-rootfs.sh"; fi
-if grep -q "exclude='/var/db/repos/guru'" "${DIVINITYOS_ROOT}/scripts/30-rootfs.sh"; then
+if grep -q "exclude='/var/db/repos/guru'" "${CHUDOS_ROOT}/scripts/30-rootfs.sh"; then
 	bad "third-party overlays excluded from rootfs (breaks @world)"
 else good "third-party overlays shipped in rootfs"; fi
-if grep -q 'kde-frameworks/kconfig qml' "${DIVINITYOS_ROOT}/config/package.use/gaming"; then
+if grep -q 'kde-frameworks/kconfig qml' "${CHUDOS_ROOT}/config/package.use/gaming"; then
 	good "kconfig qml USE preset"
 else bad "kconfig qml USE missing"; fi
 
 # 8. binary-package updater + native logind power + detailed stats
-if grep -q -- '--getbinpkg' "${DIVINITYOS_ROOT}/config/make.conf"; then
+if grep -q -- '--getbinpkg' "${CHUDOS_ROOT}/config/make.conf"; then
 	good "emerge defaults prefer binpkgs (--getbinpkg)"
 else bad "EMERGE_DEFAULT_OPTS lacks --getbinpkg"; fi
 if grep -Eq -- '--binpkg-respect-use=n|--getbinpkgonly|(^|[[:space:]])-G([[:space:]]|$)|(^|[[:space:]])-K([[:space:]]|$)' \
-	"${DIVINITYOS_ROOT}/config/make.conf"; then
+	"${CHUDOS_ROOT}/config/make.conf"; then
 	bad "forbidden binary flag in make.conf"
 else good "make.conf never forces wrong-USE binaries"; fi
-if grep -q 'binpackages/23.0/x86-64-v3' "${DIVINITYOS_ROOT}/config/binrepos.conf/gentoo.conf" 2>/dev/null; then
+if grep -q 'binpackages/23.0/x86-64-v3' "${CHUDOS_ROOT}/config/binrepos.conf/gentoo.conf" 2>/dev/null; then
 	good "v3 binhost pinned"
 else bad "v3 binhost config missing"; fi
 for s in 10-bootstrap.sh 30-rootfs.sh; do
-	grep -q 'config/binrepos.conf/gentoo.conf' "${DIVINITYOS_ROOT}/scripts/${s}" \
+	grep -q 'config/binrepos.conf/gentoo.conf' "${CHUDOS_ROOT}/scripts/${s}" \
 		&& good "binhost installed by ${s}" || bad "${s} does not install binhost config"
 done
-UPDATER="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-update"
+UPDATER="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-update"
 grep -q 'prefers prebuilt binaries; falls back to source' "$UPDATER" \
 	&& good "updater binary message" || bad "updater still claims source-only"
 if grep -Eq -- '--binpkg-respect-use=n|--getbinpkgonly' "$UPDATER"; then
@@ -124,14 +124,14 @@ grep -qF -- '--no-compile' "$UPDATER" && grep -qF 'count_plan' "$UPDATER" \
 	&& good "updater can refuse all source builds" || bad "updater lacks no-compile pre-flight"
 grep -q 'reboot with: loginctl reboot' "$UPDATER" \
 	&& good "logind reboot hint" || bad "stale reboot hint"
-grep -qF '/^\[(ebuild|binary)/' "${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/waybar/scripts/updates.sh" \
+grep -qF '/^\[(ebuild|binary)/' "${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/waybar/scripts/updates.sh" \
 	&& good "binary-aware update counter" || bad "update counter ignores binaries"
-INDICATOR="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-update-indicator"
+INDICATOR="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-update-indicator"
 grep -qF -- '--clear)' "$INDICATOR" \
 	&& grep -qF 'update-indicator.busy' "$INDICATOR" \
-	&& grep -qF '/var/log/divinityos-update.log' "$INDICATOR" \
+	&& grep -qF '/var/log/chudos-update.log' "$INDICATOR" \
 	&& good "update badge invalidates stale cache" || bad "update badge can show a stale count"
-RICE="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice"
+RICE="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice"
 grep -A8 '"custom/update":' "$RICE/waybar/config.jsonc" | grep -q '"interval": 60' \
 	&& good "update badge polls quickly" || bad "update badge poll interval too slow"
 grep -qF 'flatpak_user_env' "$UPDATER" \
@@ -153,22 +153,22 @@ grep -q '"on-click": "wlogout"' "$RICE/waybar/config.jsonc" \
 	&& good "power widget opens wlogout" || bad "power widget click wrong"
 grep -q '#custom-power' "$RICE/waybar/style.css" \
 	&& good "power widget styled" || bad "power widget unstyled"
-MONO="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/dotfiles/mono/waybar"
+MONO="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/dotfiles/mono/waybar"
 grep -q '"custom/power"' "$MONO/config.jsonc" \
 	&& good "mono dotfiles power widget present" || bad "mono dotfiles power widget missing"
 grep -q '#custom-power' "$MONO/style.css" \
 	&& good "mono dotfiles power widget styled" || bad "mono dotfiles power widget unstyled"
-DOLPHIN="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/plasma/dolphinrc"
+DOLPHIN="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/plasma/dolphinrc"
 grep -q '^ColorScheme=DeepBlack$' "$DOLPHIN" \
 	&& good "Dolphin uses Deep Black" || bad "Dolphin color scheme missing"
-grep -q 'plasma/dolphinrc' "${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-rice" \
+grep -q 'plasma/dolphinrc' "${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-rice" \
 	&& good "Dolphin config is rice-managed" || bad "Dolphin config not installed"
 grep -Fq 'class = "^(org\\.kde\\.dolphin|dolphin)$"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq '["org.kde.dolphin"] = "0.88 override 0.84 override"' "$RICE/hypr/hyprland.lua" \
 	&& good "Dolphin translucency rule" || bad "Dolphin translucency rule missing"
-SPOTCSS="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/spicetify/user.css"
-SPOTSHIM="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-spotify-transparency"
-SPOTLAUNCH="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/spotify/spotify"
+SPOTCSS="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/spicetify/user.css"
+SPOTSHIM="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-spotify-transparency"
+SPOTLAUNCH="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/spotify/spotify"
 grep -Fq 'class = "^(spotify|Spotify)$"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq 'opacity = "1.0 override 1.0 override"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq 'prop = "opacity_override"' "$RICE/hypr/hyprland.lua" \
@@ -179,11 +179,11 @@ grep -Fq 'class = "^(spotify|Spotify)$"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq 'rgba(0, 0, 0, .82)' "$SPOTCSS" \
 	&& grep -Fq 'LD_AUDIT' "$SPOTLAUNCH" \
 	&& grep -Fq -- '--ozone-platform=x11' "$SPOTLAUNCH" \
-	&& grep -Fq 'divinityos-spotify-transparency' "$SPOTSHIM" \
-	&& grep -q 'divinityos-spotify-transparency' "${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/divinityos-theme-1.0-r53.ebuild" \
+	&& grep -Fq 'chudos-spotify-transparency' "$SPOTSHIM" \
+	&& grep -q 'chudos-spotify-transparency' "${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild" \
 	&& good "Spotify transparent window, glass veil, solid white text" || bad "Spotify still has a grey veil"
-DISCSS="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/discord/divinityos-discord.css"
-DISCSH="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-discord-theme"
+DISCSS="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/discord/chudos-discord.css"
+DISCSH="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-discord-theme"
 grep -Fq 'class = "^(discord|discord-canary)$"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq 'opacity = "0.88 override 0.84 override"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq '["discord-canary"] = "0.88 override 0.84 override"' "$RICE/hypr/hyprland.lua" \
@@ -206,7 +206,7 @@ grep -Fq 'class = "^(discord|discord-canary)$"' "$RICE/hypr/hyprland.lua" \
 	&& grep -Fq '[role="option"]' "$DISCSS" \
 	&& grep -Fq ':focus-visible' "$DISCSS" \
 	&& grep -Fq 'outline-offset: -1px' "$DISCSS" \
-	&& grep -q 'divinityos-discord-theme' "${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/divinityos-theme-1.0-r53.ebuild" \
+	&& grep -q 'chudos-discord-theme' "${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild" \
 	&& good "Discord glass, white buttons, dim composer, blue ring, blue mentions, red pings, keyboard outlines" || bad "Discord glass injection missing"
 grep -Fq '[class*="volume_"] [class*="progressFill_"]' "$DISCSS" \
 	&& grep -Fq '[class*="progressKnob_"]' "$DISCSS" \
@@ -225,28 +225,28 @@ grep -Fq '[class*="volume_"] [class*="progressFill_"]' "$DISCSS" \
 	&& ! grep -Fq '):not([class*="mention"]):is(' "$DISCSS" \
 	&& good "Discord volume, add/GIF/emoji icons, fitted picker submenus, server dots, red ping rows" \
 	|| bad "Discord scoped icon/indicator fixes missing"
-KVWEB="${RICE}/kvantum/DivinityOSDark/DivinityOSDark.kvconfig"
-grep -q '^theme=DivinityOSDark$' "${RICE}/kvantum/kvantum.kvconfig" \
+KVWEB="${RICE}/kvantum/ChudOSDark/ChudOSDark.kvconfig"
+grep -q '^theme=ChudOSDark$' "${RICE}/kvantum/kvantum.kvconfig" \
 	&& [[ -f "$KVWEB" && -f "${KVWEB%.kvconfig}.svg" ]] \
 	&& grep -q '^transparent_dolphin_view=true$' "$KVWEB" \
 	&& grep -q '^window.color=#00000000$' "$KVWEB" \
-	&& good "DivinityOS greyscale glass Kvantum theme" || bad "DivinityOS Kvantum theme missing"
+	&& good "ChudOS greyscale glass Kvantum theme" || bad "ChudOS Kvantum theme missing"
 grep -q '^BackgroundNormal=0,0,0,0$' "${RICE}/color-schemes/DeepBlack.colors" \
 	&& good "Deep Black view is transparent" || bad "Deep Black view still opaque"
-ACCENT="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-accent"
+ACCENT="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-accent"
 grep -Fq 'def apply_icon_accent(rgb):' "$ACCENT" \
 	&& grep -Fq 'BLUE_ICON_RE' "$ACCENT" \
 	&& grep -Fq 'gtk-update-icon-cache' "$ACCENT" \
 	&& good "wallpaper-driven folder icon accents" || bad "folder icon accents missing"
-grep -qE '^kde-apps/ark$' "${DIVINITYOS_ROOT}/config/sets/desktop" \
-	&& grep -qE '^kde-apps/ark zip$' "${DIVINITYOS_ROOT}/config/package.use/00-global" \
+grep -qE '^kde-apps/ark$' "${CHUDOS_ROOT}/config/sets/desktop" \
+	&& grep -qE '^kde-apps/ark zip$' "${CHUDOS_ROOT}/config/package.use/00-global" \
 	&& good "archive extraction via ark" || bad "ark missing zip support"
-LOCK="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/hypr/hyprlock.conf"
+LOCK="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/hypr/hyprlock.conf"
 grep -q 'placeholder_text = <span foreground="##' "$LOCK" \
 	&& good "hyprlock placeholder color escaped" || bad "hyprlock placeholder markup truncated"
 ! grep -Eq '^[[:space:]]*(grace|no_fade_in)[[:space:]]*=' "$LOCK" \
 	&& good "hyprlock has no removed options" || bad "hyprlock uses removed options"
-IDLE="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/rice/hypr/hypridle.conf"
+IDLE="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/rice/hypr/hypridle.conf"
 grep -q "hl.dispatch(hl.dsp.dpms({ action = \"off\" }))" "$IDLE" \
 	&& good "DPMS off uses Lua dispatcher" || bad "DPMS off still uses old syntax"
 grep -q 'brightnessctl -c backlight' "$IDLE" \
@@ -255,17 +255,17 @@ grep -q 'hyprlock --grace 0 --no-fade-in' "$IDLE" \
 	&& good "lock cmd passes hyprlock flags" || bad "lock cmd misses hyprlock flags"
 grep -q '"ipc": false' "$RICE/waybar/config.jsonc" \
 	&& good "waybar IPC warning disabled" || bad "waybar IPC still warns"
-STATS="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-stats"
+STATS="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-stats"
 grep -q 'def ram_details' "$STATS" && grep -q 'used / %.1fG' "$STATS" \
 	&& good "RAM shows used/total" || bad "RAM still percentage-only"
 grep -q 'def core_temperatures' "$STATS" && grep -q '<small>c%d</small>' "$STATS" \
 	&& good "per-core usage/temp rows" || bad "per-core stats missing"
-grep -q 'divinityos-stats-catcher' "$STATS" && grep -q 'button-press-event' "$STATS" \
+grep -q 'chudos-stats-catcher' "$STATS" && grep -q 'button-press-event' "$STATS" \
 	&& good "stats dropdown dismisses on outside click" || bad "stats dropdown has no outside-click dismiss"
 grep -q 'for version in ("0.1", "1.0")' "$STATS" && grep -q 'GtkLayerShell.Edge.TOP, 100' "$STATS" \
 	&& good "stats uses layer-shell below the top bar" || bad "stats fallback leaves an empty window"
 
-MUSIC="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-music"
+MUSIC="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-music"
 grep -q 'fallback_position' "$MUSIC" && grep -q 'hl.dsp.window.move' "$MUSIC" \
 	&& good "music dropdown anchors under the bar" || bad "music dropdown can land in the middle"
 grep -q 'def slide_down' "$MUSIC" && grep -q 'PANEL_SIZE \* eased' "$MUSIC" \
@@ -278,15 +278,15 @@ grep -q '#music-card { background-image: url' "$MUSIC" \
 grep -q 'convert("RGB")' "$MUSIC" && grep -q 'def art_is_light' "$MUSIC" \
 	&& good "music cover art stays in colour" || bad "music cover art is still greyscale"
 SPOTIFY_CSS="${RICE}/spicetify/user.css"
-grep -q '^  --divinityos-glass: rgba(20, 20, 26, \.005);$' "$SPOTIFY_CSS" \
-	&& grep -q -- '--divinityos-outline: rgba(232, 232, 232, .06)' "$SPOTIFY_CSS" \
+grep -q '^  --chudos-glass: rgba(20, 20, 26, \.005);$' "$SPOTIFY_CSS" \
+	&& grep -q -- '--chudos-outline: rgba(232, 232, 232, .06)' "$SPOTIFY_CSS" \
 	&& grep -Fq -- '--spice-main: transparent !important;' "$SPOTIFY_CSS" \
 	&& grep -Fq -- '--spice-sidebar: #000000 !important;' "$SPOTIFY_CSS" \
 	&& grep -Fq 'background-image: none !important;' "$SPOTIFY_CSS" \
 	&& grep -Fq '::after {' "$SPOTIFY_CSS" \
 	&& grep -Fq -- 'button, [role="button"], button *, [role="button"] * {' "$SPOTIFY_CSS" \
 	&& grep -Fq -- 'fill: #fff !important;' "$SPOTIFY_CSS" \
-	&& grep -Fq 'border: 1px solid var(--divinityos-outline)' "$SPOTIFY_CSS" \
+	&& grep -Fq 'border: 1px solid var(--chudos-outline)' "$SPOTIFY_CSS" \
 	&& good "Spotify has transparent glass with faint outlines" \
 	|| bad "Spotify transparency or outlines are wrong"
 grep -Fq '[data-testid="volume-bar"] .x-progressBar-progressBarBg' "$SPOTIFY_CSS" \
@@ -312,67 +312,67 @@ grep -q 'self.surface' "$MUSIC" && grep -q 'set_art(path)' "$MUSIC" \
 grep -q 'def set_volume(value)' "$MUSIC" && grep -q 'set-sink-input-volume' "$MUSIC" \
 	&& ! grep -q '@DEFAULT_AUDIO_SINK@' "$MUSIC" \
 	&& good "volume changes Spotify streams only" || bad "volume changes the system sink"
-grep -q 'divinityos-music-catcher' "$MUSIC" && grep -q 'button-press-event' "$MUSIC" \
+grep -q 'chudos-music-catcher' "$MUSIC" && grep -q 'button-press-event' "$MUSIC" \
 	&& good "music dropdown dismisses on outside click" || bad "music dropdown has no outside-click dismiss"
 grep -q 'for version in ("0.1", "1.0")' "$MUSIC" && grep -q 'GtkLayerShell.Edge.TOP, 100' "$MUSIC" \
 	&& good "music uses layer-shell below the top bar" || bad "music fallback leaves an empty window"
-grep -Fq 'class = "^(divinityos-music)$"' "$RICE/hypr/hyprland.lua" \
+grep -Fq 'class = "^(chudos-music)$"' "$RICE/hypr/hyprland.lua" \
 	&& good "music dropdown excluded from blur" || bad "music dropdown not excluded from blur"
-grep -q 'divinityos-theme-1.0-r53.ebuild' "${DIVINITYOS_ROOT}/scripts/30-rootfs.sh" \
+grep -q 'chudos-theme-1.0-r53.ebuild' "${CHUDOS_ROOT}/scripts/30-rootfs.sh" \
 	&& good "ISO pins theme r53" || bad "ISO still pins an older theme"
 grep -q 'gtk-layer-shell\[introspection\]' \
-	"${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/divinityos-theme-1.0-r53.ebuild" \
+	"${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild" \
 	&& good "theme requires layer-shell introspection" || bad "theme can install without introspection"
 
 # 9. version identity and shipped guide
-_VER="${DIVINITYOS_VERSION}"
-_VER_FULL="${DIVINITYOS_VERSION_FULL}"
+_VER="${CHUDOS_VERSION}"
+_VER_FULL="${CHUDOS_VERSION_FULL}"
 for f in branding/version branding/os-release branding/lsb-release branding/issue \
-	config/make.conf overlay/profiles/default/linux/amd64/divinityos/make.defaults \
-	overlay/profiles/default/linux/arm64/divinityos/make.defaults \
-	overlay/divinityos-theme/divinityos-theme/files/system/divinityos-rice \
-	overlay/divinityos-theme/divinityos-theme/files/system/divinityos-update \
-	overlay/divinityos-theme/divinityos-theme/files/system/xdg/kcm-about-distrorc \
+	config/make.conf overlay/profiles/default/linux/amd64/chudos/make.defaults \
+	overlay/profiles/default/linux/arm64/chudos/make.defaults \
+	overlay/chudos-theme/chudos-theme/files/system/chudos-rice \
+	overlay/chudos-theme/chudos-theme/files/system/chudos-update \
+	overlay/chudos-theme/chudos-theme/files/system/xdg/kcm-about-distrorc \
 	installer/src/main.rs; do
-	grep -qF "${_VER}" "${DIVINITYOS_ROOT}/${f}" \
+	grep -qF "${_VER}" "${CHUDOS_ROOT}/${f}" \
 		&& good "version identity ${f}" || bad "stale version in ${f}"
 done
-grep -qF 'ANSI_COLOR="38;2;216;216;216"' "${DIVINITYOS_ROOT}/branding/os-release" \
+grep -qF 'ANSI_COLOR="38;2;216;216;216"' "${CHUDOS_ROOT}/branding/os-release" \
 	&& good "greyscale ANSI_COLOR" || bad "ANSI_COLOR is not greyscale"
-GUIDE="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/DIVINITYOS-INFO.txt"
-for pat in "DivinityOS ${_VER}" "WHAT CHANGED IN ${_VER}" 'divinityos-theme-1.0-r53' \
+GUIDE="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/CHUDOS-INFO.txt"
+for pat in "ChudOS ${_VER}" "WHAT CHANGED IN ${_VER}" 'chudos-theme-1.0-r53' \
 	'--binpkg-changed-deps=n' 'loginctl' 'per-core CPU' \
-	"DIVINITYOS_VERSION=${_VER_FULL}"; do
+	"CHUDOS_VERSION=${_VER_FULL}"; do
 	grep -qF -- "$pat" "$GUIDE" && good "guide: ${pat}" || bad "guide missing: ${pat}"
 done
-[[ -f "${DIVINITYOS_ROOT}/docs/releases/v${_VER}.md" ]] \
+[[ -f "${CHUDOS_ROOT}/docs/releases/v${_VER}.md" ]] \
 	&& good "v${_VER} release notes" || bad "missing docs/releases/v${_VER}.md"
-NOTES="${DIVINITYOS_ROOT}/docs/releases/v${_VER}.md"
+NOTES="${CHUDOS_ROOT}/docs/releases/v${_VER}.md"
 if [[ -f "$NOTES" ]]; then
-	grep -qF "divinityos-${_VER}-Ashen-amd64.iso" "$NOTES" \
+	grep -qF "chudos-${_VER}-Ashen-amd64.iso" "$NOTES" \
 		&& good "v${_VER} asset names" || bad "v${_VER} notes have wrong asset names"
-	grep -qF "cat divinityos-${_VER}-Ashen-amd64.iso.part-* > divinityos-${_VER}-Ashen-amd64.iso" "$NOTES" \
+	grep -qF "cat chudos-${_VER}-Ashen-amd64.iso.part-* > chudos-${_VER}-Ashen-amd64.iso" "$NOTES" \
 		&& good "v${_VER} Linux reassembly command" || bad "v${_VER} notes lack Linux reassembly"
-	grep -qF "copy /b divinityos-${_VER}-Ashen-amd64.iso.part-* divinityos-${_VER}-Ashen-amd64.iso" "$NOTES" \
+	grep -qF "copy /b chudos-${_VER}-Ashen-amd64.iso.part-* chudos-${_VER}-Ashen-amd64.iso" "$NOTES" \
 		&& good "v${_VER} Windows reassembly command" || bad "v${_VER} notes lack Windows reassembly"
 fi
-[[ -x "${DIVINITYOS_ROOT}/scripts/release-iso.sh" ]] \
+[[ -x "${CHUDOS_ROOT}/scripts/release-iso.sh" ]] \
 	&& good "ISO release helper present" || bad "missing scripts/release-iso.sh"
-grep -qF 'DIVINITYOS_VERSION_FULL' "${DIVINITYOS_ROOT}/scripts/release-iso.sh" \
+grep -qF 'CHUDOS_VERSION_FULL' "${CHUDOS_ROOT}/scripts/release-iso.sh" \
 	&& good "release helper derives ISO name from branding" || bad "release helper hard-codes the ISO name"
 
 # 9b. nothing that ships in the ISO may carry the old product name.
 SHIPPED_SCOPE=(overlay branding config installer/src kernel scripts livecd docs README.md STATUS.md Makefile build.sh)
 _OLD1="we""bos"
 _OLD2="sa""nus"
-if git -C "${DIVINITYOS_ROOT}" grep -in -e "${_OLD1}" -e "${_OLD2}" -- "${SHIPPED_SCOPE[@]}" >/dev/null 2>&1; then
+if git -C "${CHUDOS_ROOT}" grep -in -e "${_OLD1}" -e "${_OLD2}" -- "${SHIPPED_SCOPE[@]}" >/dev/null 2>&1; then
 	bad "old product name in shipped/source files"
 else
 	good "no old product name in shipped/source files"
 fi
 
 # 10. power widget in both profiles, with safe mono migration
-WAYBAR_DIR="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files"
+WAYBAR_DIR="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files"
 for cfg in "${WAYBAR_DIR}/rice/waybar/config.jsonc" \
 	"${WAYBAR_DIR}/dotfiles/mono/waybar/config.jsonc"; do
 	grep -qF '"ipc": false' "$cfg" && good "waybar ipc off ${cfg##*/files/}" \
@@ -391,7 +391,7 @@ for css in "${WAYBAR_DIR}/rice/waybar/style.css" \
 	grep -qF '#custom-power' "$css" \
 		&& good "power styling ${css##*/files/}" || bad "power styling missing in ${css##*/files/}"
 done
-RICE_TOOL="${WAYBAR_DIR}/system/divinityos-rice"
+RICE_TOOL="${WAYBAR_DIR}/system/chudos-rice"
 grep -qF 'migrate_legacy_waybar()' "$RICE_TOOL" \
 	&& good "legacy waybar migration defined" || bad "migrate_legacy_waybar missing"
 grep -qF 'migrate_legacy_waybar "$home"' "$RICE_TOOL" \
@@ -403,7 +403,7 @@ grep -qF 'backup_once' "$RICE_TOOL" \
 grep -qF 'XDG_BROWSER_DESKTOP="firefox-bin.desktop"' "$RICE_TOOL" \
 	&& good "Firefox XDG default defined" || bad "Firefox XDG default missing"
 grep -qF 'install_xdg_defaults "$home" "$dry"' "$RICE_TOOL" \
-	&& good "divinityos-rice applies XDG defaults" || bad "divinityos-rice does not apply XDG defaults"
+	&& good "chudos-rice applies XDG defaults" || bad "chudos-rice does not apply XDG defaults"
 grep -qF 'env -u BROWSER' "$RICE_TOOL" \
 	&& good "XDG write bypasses BROWSER override" || bad "XDG write blocked by BROWSER"
 grep -qF 'xdg-settings set default-web-browser' "$RICE_TOOL" \
@@ -432,27 +432,27 @@ if grep -qF 'hyprctl dispatch dpms' "$HYPRLIDLE"; then
 else good "old dpms dispatch gone"; fi
 
 # 12. theme revision reaches installed machines
-THEME="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/divinityos-theme-1.0-r53.ebuild"
+THEME="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild"
 [[ -f "$THEME" ]] && good "r53 theme ebuild" || bad "missing r53 theme ebuild"
 grep -qF 'gui-libs/gtk-layer-shell[introspection]' "$THEME" \
 	&& good "r53 ships layer-shell introspection" || bad "r53 lacks introspection dependency"
-grep -qF 'THEME_EBUILD="divinityos-theme-1.0-r53.ebuild"' "${DIVINITYOS_ROOT}/scripts/30-rootfs.sh" \
+grep -qF 'THEME_EBUILD="chudos-theme-1.0-r53.ebuild"' "${CHUDOS_ROOT}/scripts/30-rootfs.sh" \
 	&& good "rootfs pins r53" || bad "rootfs does not pin r53"
 if grep -qF 'media-sound/cava' "$THEME"; then
 	bad "r53 still depends on cava"
 else good "r53 has no cava dependency"; fi
-if grep -qF 'divinityos-visualizer' "$THEME"; then
-	bad "r53 still installs divinityos-visualizer"
-else good "r53 does not install divinityos-visualizer"; fi
-if grep -qE '^media-sound/cava$' "${DIVINITYOS_ROOT}/config/sets/desktop"; then
+if grep -qF 'chudos-visualizer' "$THEME"; then
+	bad "r53 still installs chudos-visualizer"
+else good "r53 does not install chudos-visualizer"; fi
+if grep -qE '^media-sound/cava$' "${CHUDOS_ROOT}/config/sets/desktop"; then
 	bad "fresh installs still pull in cava"
 else good "fresh installs omit cava"; fi
-if grep -qF 'media-sound/cava' "${DIVINITYOS_ROOT}/overlay/divinityos-desktop/divinityos-desktop/divinityos-desktop-1.0.ebuild"; then
+if grep -qF 'media-sound/cava' "${CHUDOS_ROOT}/overlay/chudos-desktop/chudos-desktop/chudos-desktop-1.0.ebuild"; then
 	bad "desktop metapackage still depends on cava"
 else good "desktop metapackage omits cava"; fi
 
 # 13. binary-first updater controls, without forbidden flags
-UPDATER="${WAYBAR_DIR}/system/divinityos-update"
+UPDATER="${WAYBAR_DIR}/system/chudos-update"
 for pat in '--fast' '--fast-binpkg' '--strict-use' '--respect-use' '--buildpkg' \
 	'--no-compile' '--binpkg-changed-deps=n' \
 	'prefers prebuilt binaries; falls back to source' \
@@ -460,23 +460,23 @@ for pat in '--fast' '--fast-binpkg' '--strict-use' '--respect-use' '--buildpkg' 
 	'/etc/portage/sets/*' '/^net-im\/vesktop(-bin)?$/d'; do
 	grep -qF -- "$pat" "$UPDATER" && good "updater: ${pat}" || bad "updater missing: ${pat}"
 done
-if grep -qE '^net-im/vesktop(-bin)?$' "${DIVINITYOS_ROOT}/config/sets/desktop"; then
+if grep -qE '^net-im/vesktop(-bin)?$' "${CHUDOS_ROOT}/config/sets/desktop"; then
 	bad "fresh installs still list retired Vesktop"
 else good "fresh installs omit retired Vesktop"; fi
-for f in "$UPDATER" "${DIVINITYOS_ROOT}/config/make.conf"; do
+for f in "$UPDATER" "${CHUDOS_ROOT}/config/make.conf"; do
 	if grep -Eq -- '--binpkg-respect-use=n|--getbinpkgonly|(^|[[:space:]])-G([[:space:]]|$)|(^|[[:space:]])-K([[:space:]]|$)' "$f"; then
 		bad "forbidden binary flag in ${f##*/}"
 	else good "no forbidden binary flags in ${f##*/}"; fi
 done
 
 # 14. music/stats dropdown details
-MUSIC="${WAYBAR_DIR}/system/divinityos-music"
-STATS="${WAYBAR_DIR}/system/divinityos-stats"
+MUSIC="${WAYBAR_DIR}/system/chudos-music"
+STATS="${WAYBAR_DIR}/system/chudos-stats"
 for pat in 'PANEL_SIZE = 340' 'TOP_GAP = 100' \
 	'for version in ("0.1", "1.0")' \
-	'GtkLayerShell.set_namespace(window, "divinityos-music")' \
+	'GtkLayerShell.set_namespace(window, "chudos-music")' \
 	'GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)' \
-	'divinityos-music-catcher' 'button-press-event' 'GaussianBlur(radius=2.5)' \
+	'chudos-music-catcher' 'button-press-event' 'GaussianBlur(radius=2.5)' \
 	'enhance(1.0)' 'background-size: cover' 'art_is_light(path)' \
 	'class VinylVisualizer' 'box-shadow: none' \
 	'def preview_at(self, x)' 'def on_volume(value)' \
@@ -488,14 +488,14 @@ done
 for pat in 'for version in ("0.1", "1.0")' \
 	'GtkLayerShell.set_layer(window, GtkLayerShell.Layer.OVERLAY)' \
 	'GtkLayerShell.set_margin(window, GtkLayerShell.Edge.TOP, 100)' \
-	'divinityos-stats-catcher' 'button-press-event' \
+	'chudos-stats-catcher' 'button-press-event' \
 	'run_quiet(["hyprctl", "seterror", "disable"])' 'def ram_details' \
 	'<small>c%d</small>'; do
 	grep -qF -- "$pat" "$STATS" && good "stats: ${pat}" || bad "stats missing: ${pat}"
 done
-if [[ -e "${WAYBAR_DIR}/system/divinityos-visualizer" ]]; then
-	bad "divinityos-visualizer helper still present"
-else good "divinityos-visualizer helper removed"; fi
+if [[ -e "${WAYBAR_DIR}/system/chudos-visualizer" ]]; then
+	bad "chudos-visualizer helper still present"
+else good "chudos-visualizer helper removed"; fi
 for cfg in "${WAYBAR_DIR}/rice/waybar/config.jsonc" \
 	"${WAYBAR_DIR}/dotfiles/mono/waybar/config.jsonc"; do
 	grep -qF '"custom/visualizer"' "$cfg" && bad "visualizer still in ${cfg##*/}" \
@@ -511,22 +511,22 @@ for css in "${WAYBAR_DIR}/rice/waybar/style.css" \
 		|| good "no spectrum offset in ${css##*/}"
 done
 if have python3; then
-	PYTHONPYCACHEPREFIX="/tmp/opencode/divinityos-pycache-check" \
+	PYTHONPYCACHEPREFIX="/tmp/opencode/chudos-pycache-check" \
 		python3 -m py_compile "$MUSIC" "$STATS" \
 		&& good "music/stats python syntax" || bad "helper python syntax"
 else bad "python3 not available to compile helpers"; fi
 
 # 15. installer, manifest and build-tooling audit
-APP="${DIVINITYOS_ROOT}/installer/src/app.rs"
-INSTALL="${DIVINITYOS_ROOT}/installer/src/install.rs"
-CFG="${DIVINITYOS_ROOT}/installer/src/config.rs"
+APP="${CHUDOS_ROOT}/installer/src/app.rs"
+INSTALL="${CHUDOS_ROOT}/installer/src/install.rs"
+CFG="${CHUDOS_ROOT}/installer/src/config.rs"
 grep -qF '"Installing the bootloader"' "$APP" \
 	&& good "bootloader phase present" || bad "bootloader phase missing"
 grep -qF 'pub const INSTALL_STAGES: [&str; 13]' "$APP" \
 	&& good "13 installer stages" || bad "installer stage list is not 13"
 grep -qF 'Encryption::None' "$APP" \
 	&& good "stage count follows encryption" || bad "stage count ignores encryption"
-grep -qF '/etc/divinityos/gaming-not-installed.txt' "$INSTALL" \
+grep -qF '/etc/chudos/gaming-not-installed.txt' "$INSTALL" \
 	&& good "gaming-off marker" || bad "gaming-off marker missing"
 grep -qF 'Steam (Flatpak fallback)' "$APP" \
 	&& good "Steam extra label is honest" || bad "Steam extra label is stale"
@@ -536,10 +536,10 @@ grep -qF 'Flatpak is enabled by default' "$INSTALL" \
 	&& good "Flatpak Steam fallback recorded" || bad "Flatpak Steam fallback missing"
 
 # 15b. clock sync and region defaults must be part of a fresh image.
-MAIN="${DIVINITYOS_ROOT}/installer/src/main.rs"
-REGION="${DIVINITYOS_ROOT}/installer/src/region.rs"
-BASESET="${DIVINITYOS_ROOT}/config/sets/base"
-ROOTFS="${DIVINITYOS_ROOT}/scripts/30-rootfs.sh"
+MAIN="${CHUDOS_ROOT}/installer/src/main.rs"
+REGION="${CHUDOS_ROOT}/installer/src/region.rs"
+BASESET="${CHUDOS_ROOT}/config/sets/base"
+ROOTFS="${CHUDOS_ROOT}/scripts/30-rootfs.sh"
 grep -Fqx 'net-misc/chrony' "$BASESET" \
 	&& good "base set installs chrony" || bad "base set is missing chrony"
 grep -Fq '"chronyd",' "$INSTALL" \
@@ -570,22 +570,22 @@ manifest_bad=0
 while IFS= read -r m; do
 	if grep -E '^(EBUILD|MISC) ' "$m" \
 		| grep -Ev ' BLAKE2B [0-9a-f]{128} SHA512 [0-9a-f]{128}$' >/dev/null; then
-		bad "non-hex EBUILD/MISC digest in ${m#${DIVINITYOS_ROOT}/}"
+		bad "non-hex EBUILD/MISC digest in ${m#${CHUDOS_ROOT}/}"
 		manifest_bad=$((manifest_bad + 1))
 	fi
-done < <(find "${DIVINITYOS_ROOT}/overlay" -name Manifest -print | sort)
+done < <(find "${CHUDOS_ROOT}/overlay" -name Manifest -print | sort)
 ((manifest_bad == 0)) && good "all Manifest digests hex"
 fragment_stamp=1
-for ebuild_file in "${DIVINITYOS_ROOT}"/overlay/sys-kernel/divinityos-kernel/divinityos-kernel-*.ebuild; do
+for ebuild_file in "${CHUDOS_ROOT}"/overlay/sys-kernel/chudos-kernel/chudos-kernel-*.ebuild; do
 	[[ -e ${ebuild_file} ]] || continue
-	grep -qF 'divinityos-fragment.sha256' "${ebuild_file}" || fragment_stamp=0
+	grep -qF 'chudos-fragment.sha256' "${ebuild_file}" || fragment_stamp=0
 done
 ((fragment_stamp)) && good "kernel fragment stamp" || bad "kernel fragment stamp missing"
 kernel_uri_ok=1
 security_ok=1
 for ebuild_file in \
-	"${DIVINITYOS_ROOT}"/overlay/sys-kernel/divinityos-kernel/divinityos-kernel-*.ebuild \
-	"${DIVINITYOS_ROOT}"/overlay/sys-kernel/divinityos-kernel-sources/divinityos-kernel-sources-*.ebuild; do
+	"${CHUDOS_ROOT}"/overlay/sys-kernel/chudos-kernel/chudos-kernel-*.ebuild \
+	"${CHUDOS_ROOT}"/overlay/sys-kernel/chudos-kernel-sources/chudos-kernel-sources-*.ebuild; do
 	[[ -e ${ebuild_file} ]] || continue
 	grep -qF 'SRC_URI="${KERNEL_URI}"' "${ebuild_file}" || kernel_uri_ok=0
 	grep -qF 'K_SECURITY_UNSUPPORTED' "${ebuild_file}" && security_ok=0
@@ -594,8 +594,8 @@ done
 	|| bad "kernel ebuilds bypass kernel-2 KERNEL_URI"
 dist_ok=1
 for m in \
-	"${DIVINITYOS_ROOT}/overlay/sys-kernel/divinityos-kernel/Manifest" \
-	"${DIVINITYOS_ROOT}/overlay/sys-kernel/divinityos-kernel-sources/Manifest"; do
+	"${CHUDOS_ROOT}/overlay/sys-kernel/chudos-kernel/Manifest" \
+	"${CHUDOS_ROOT}/overlay/sys-kernel/chudos-kernel-sources/Manifest"; do
 	grep -qF 'DIST linux-6.12.tar.xz' "${m}" || dist_ok=0
 	grep -qF 'DIST patch-6.12.119.xz' "${m}" || dist_ok=0
 done
@@ -603,41 +603,41 @@ done
 	|| bad "kernel Manifests missing base tarball or 6.12.119 patch"
 ((security_ok)) && good "kernel ebuilds not marked security-unsupported" \
 	|| bad "kernel ebuilds still mark K_SECURITY_UNSUPPORTED"
-updater="${DIVINITYOS_ROOT}/overlay/divinityos-theme/divinityos-theme/files/system/divinityos-update"
+updater="${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/system/chudos-update"
 for pat in \
 	'prepare_kernel_build_tree()' \
 	'KERNEL_DIR=' \
 	'emerge -1 --usepkg=n --getbinpkg=n x11-drivers/nvidia-drivers' \
 	'dracut --force --kver' \
-	'GRUB_DEFAULT=\"DivinityOS GNU/Linux, with Linux' ; do
+	'GRUB_DEFAULT=\"ChudOS GNU/Linux, with Linux' ; do
 	grep -qF -- "$pat" "$updater" \
-		&& good "divinityos-update has ${pat}" || bad "divinityos-update missing: ${pat}"
+		&& good "chudos-update has ${pat}" || bad "chudos-update missing: ${pat}"
 done
 grep -qF 'SKIP_KERNEL_CHECK=1' "$updater" \
-	&& bad "divinityos-update sets SKIP_KERNEL_CHECK=1 (falls back to running kernel)" \
-	|| good "divinityos-update does not set SKIP_KERNEL_CHECK=1"
-grep -qF 'divinityos-fragment.sha256' "${DIVINITYOS_ROOT}/scripts/20-kernel.sh" \
+	&& bad "chudos-update sets SKIP_KERNEL_CHECK=1 (falls back to running kernel)" \
+	|| good "chudos-update does not set SKIP_KERNEL_CHECK=1"
+grep -qF 'chudos-fragment.sha256' "${CHUDOS_ROOT}/scripts/20-kernel.sh" \
 	&& good "kernel rebuild checks stamp" || bad "kernel rebuild ignores stamp"
-grep -qF "compgen -G 'build/divinityos-*.iso'" "${DIVINITYOS_ROOT}/setup-container-build.sh" \
+grep -qF "compgen -G 'build/chudos-*.iso'" "${CHUDOS_ROOT}/setup-container-build.sh" \
 	&& good "ISO glob uses compgen in setup-container-build.sh" \
 	|| bad "invalid ISO glob test in setup-container-build.sh"
-ISO_SCRIPT="${DIVINITYOS_ROOT}/scripts/40-iso.sh"
+ISO_SCRIPT="${CHUDOS_ROOT}/scripts/40-iso.sh"
 for pat in 'name __pycache__ -prune' 'name '\''*.pyc'\'' -delete' \
-	'divinityos-visualizer' '/etc/cava'; do
+	'chudos-visualizer' '/etc/cava'; do
 	grep -qF -- "$pat" "$ISO_SCRIPT" \
 		&& good "ISO strips ${pat}" || bad "ISO cleanup missing: ${pat}"
 done
 if have cargo; then
-	_cargo_target="${CARGO_TARGET_DIR:-${DIVINITYOS_ROOT}/installer/target}"
+	_cargo_target="${CARGO_TARGET_DIR:-${CHUDOS_ROOT}/installer/target}"
 	# Stale vendored build-script outputs can embed old absolute paths after rename/move.
 	if [[ -z "${CARGO_TARGET_DIR:-}" ]] && grep -Rql '/installer/vendor/khronos_api' "${_cargo_target}/debug/build"/khronos_api* 2>/dev/null; then
-		_cargo_target="$(mktemp -d "${TMPDIR:-/tmp}/divinityos-cargo-check.XXXXXX")"
+		_cargo_target="$(mktemp -d "${TMPDIR:-/tmp}/chudos-cargo-check.XXXXXX")"
 	fi
-	if (cd "${DIVINITYOS_ROOT}/installer" && CARGO_TARGET_DIR="${_cargo_target}" RUSTC_WRAPPER= SCCACHE_DIR= SCCACHE_IDLE_TIMEOUT=0 cargo check --offline >/dev/null 2>&1); then
+	if (cd "${CHUDOS_ROOT}/installer" && CARGO_TARGET_DIR="${_cargo_target}" RUSTC_WRAPPER= SCCACHE_DIR= SCCACHE_IDLE_TIMEOUT=0 cargo check --offline >/dev/null 2>&1); then
 		good "installer cargo check --offline"
-		[[ "${_cargo_target}" == /tmp/*divinityos-cargo-check* ]] && rm -rf "${_cargo_target}"
+		[[ "${_cargo_target}" == /tmp/*chudos-cargo-check* ]] && rm -rf "${_cargo_target}"
 	else
-		[[ "${_cargo_target}" == /tmp/*divinityos-cargo-check* ]] && rm -rf "${_cargo_target}"
+		[[ "${_cargo_target}" == /tmp/*chudos-cargo-check* ]] && rm -rf "${_cargo_target}"
 		bad "installer cargo check failed"
 	fi
 else note skip "cargo not installed"; fi

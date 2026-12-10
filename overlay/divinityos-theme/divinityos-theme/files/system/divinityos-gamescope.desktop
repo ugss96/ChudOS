@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=DivinityOS Gamescope
-Comment=A console-style gamescope session with Steam, like a handheld
-Exec=/usr/bin/divinityos-session --gamescope
-TryExec=/usr/bin/divinityos-gaming
-Type=Application
-DesktopNames=gamescope

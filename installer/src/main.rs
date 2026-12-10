@@ -1,16 +1,16 @@
-//! DivinityOS installer.
+//! ChudOS installer.
 //!
 //! A single static binary, a keyboard, and no dependencies beyond a live
-//! DivinityOS medium. It partitions a disk, unwraps the live filesystem onto it,
+//! ChudOS medium. It partitions a disk, unwraps the live filesystem onto it,
 //! and configures the result.
 //!
 //! Design rules:
 //!   * Nothing is written to disk until the summary page is confirmed.
 //!   * Every command that touches a disk is logged verbatim, and the log is
-//!     copied to the new system as /var/log/divinityos-install.log.
+//!     copied to the new system as /var/log/chudos-install.log.
 //!   * The installer never guesses a disk. It must be chosen explicitly.
 //!   * `--config file.toml --yes` performs an unattended install from a
-//!     recorded configuration, which is how DivinityOS CI tests installs.
+//!     recorded configuration, which is how ChudOS CI tests installs.
 
 mod app;
 mod bootloader;
@@ -44,22 +44,22 @@ use ratatui::Terminal;
 use app::App;
 use config::InstallConfig;
 
-// The DivinityOS release version is the user-facing installer version. Keep the
+// The ChudOS release version is the user-facing installer version. Keep the
 // crate version in Cargo.toml for dependency bookkeeping only.
 const VERSION: &str = "1.1";
 
 const USAGE: &str = "\
-DivinityOS installer
+ChudOS installer
 
 USAGE:
-    divinityos-installer [OPTIONS]
+    chudos-installer [OPTIONS]
 
 OPTIONS:
     -c, --config <FILE>   Load answers from a TOML file and skip those pages
     -y, --yes             Do not prompt for the final confirmation
         --unattended      With --config: install without a TTY, printing the log
     -d, --dry-run         Go through the whole wizard, but write nothing
-    -l, --log <FILE>      Write the command log to FILE (default: /var/log/divinityos-install.log)
+    -l, --log <FILE>      Write the command log to FILE (default: /var/log/chudos-install.log)
         --check           Print what the installer found (disks, firmware, rootfs) and exit
         --gui             Use the windowed egui installer (mouse + keyboard)
     -h, --help            Print this help
@@ -111,7 +111,7 @@ fn parse_args() -> Result<Option<Args>> {
                 return Ok(None);
             }
             "-V" | "--version" => {
-                println!("divinityos-installer {VERSION}");
+                println!("chudos-installer {VERSION}");
                 return Ok(None);
             }
             other => anyhow::bail!("unknown argument: {other}\n\n{USAGE}"),
@@ -126,7 +126,7 @@ fn main() -> ExitCode {
         Err(e) => {
             // Make sure we never leave the terminal in raw mode on the way out.
             let _ = restore_terminal();
-            eprintln!("divinityos-installer: {e:#}");
+            eprintln!("chudos-installer: {e:#}");
             ExitCode::FAILURE
         }
     }
@@ -143,7 +143,7 @@ fn run() -> Result<ExitCode> {
     }
 
     if unsafe { libc::geteuid() } != 0 {
-        anyhow::bail!("divinityos-installer must run as root");
+        anyhow::bail!("chudos-installer must run as root");
     }
 
     let mut app = App::new(args.dry_run, args.yes || args.unattended, args.log.clone())?;
@@ -177,7 +177,7 @@ fn run() -> Result<ExitCode> {
 
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         anyhow::bail!(
-            "divinityos-installer needs a terminal. Use --check to inspect this machine,\n\
+            "chudos-installer needs a terminal. Use --check to inspect this machine,\n\
              --gui for the windowed installer, or --config FILE --yes for an unattended install."
         );
     }
@@ -232,7 +232,7 @@ fn run_unattended(mut app: App) -> Result<ExitCode> {
 }
 
 fn preflight() -> Result<ExitCode> {
-    println!("divinityos-installer {VERSION} — preflight\n");
+    println!("chudos-installer {VERSION} — preflight\n");
 
     println!("firmware      : {}", if disk::is_efi() { "UEFI" } else { "BIOS/legacy" });
     println!("root fs       : {}", rootfs::describe());

@@ -184,7 +184,7 @@ impl InstallerGui {
 
     fn header(&self, ui: &mut Ui) {
         let app = self.app().borrow();
-        let title = format!("DivinityOS Installer  ·  {}", app.step.title());
+        let title = format!("ChudOS Installer  ·  {}", app.step.title());
         ui.label(
             egui::RichText::new(title)
                 .color(theme::E_TEXT)
@@ -356,7 +356,7 @@ impl InstallerGui {
         ui.add_space(8.0);
         ui.label(
             egui::RichText::new(
-                "This will erase the disk you choose and install DivinityOS on it.",
+                "This will erase the disk you choose and install ChudOS on it.",
             )
             .color(theme::E_WARN),
         );
@@ -717,12 +717,13 @@ impl InstallerGui {
         ));
         lines.push((
             "Apps".into(),
-            format!("steam={} firefox={} discord={} opencode={} spotify={}",
+            format!("steam={} firefox={} discord={} opencode={} spotify={} bsc={}",
                 if c.install_steam {"yes"} else {"no"},
                 if c.install_firefox {"yes"} else {"no"},
                 if c.install_discord {"yes"} else {"no"},
                 if c.install_opencode {"yes"} else {"no"},
-                if c.install_spotify {"yes"} else {"no"}),
+                if c.install_spotify {"yes"} else {"no"},
+                if c.install_bettersoundcloud {"yes"} else {"no"}),
         ));
         lines.push((
             "GPU".into(),
@@ -918,7 +919,7 @@ impl InstallerGui {
             );
             ui.add_space(8.0);
             ui.label(
-                egui::RichText::new("Reboot, remove the installation medium, and enjoy DivinityOS.")
+                egui::RichText::new("Reboot, remove the installation medium, and enjoy ChudOS.")
                     .color(theme::E_TEXT),
             );
         } else {
@@ -937,7 +938,7 @@ impl InstallerGui {
                 );
             }
             ui.label(
-                egui::RichText::new("The log was written to /var/log/divinityos-install.log.")
+                egui::RichText::new("The log was written to /var/log/chudos-install.log.")
                     .color(theme::E_TEXT_DIM),
             );
         }
@@ -960,13 +961,13 @@ pub fn run_gui(app: App) -> anyhow::Result<App> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("DivinityOS Installer")
+            .with_title("ChudOS Installer")
             .with_fullscreen(true),
         ..Default::default()
     };
 
     let creator: eframe::AppCreator = Box::new(move |_cc| Ok(Box::new(gui)));
-    eframe::run_native("DivinityOS Installer", options, creator)
+    eframe::run_native("ChudOS Installer", options, creator)
         .map_err(|e| anyhow::anyhow!("GUI failed to start: {e}"))?;
 
     let app = Rc::try_unwrap(app_rc)
