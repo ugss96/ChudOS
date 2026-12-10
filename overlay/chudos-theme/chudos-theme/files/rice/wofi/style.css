@@ -1,6 +1,80 @@
-window { background-color: rgba(20, 30, 40, 0.35); border-radius: 20px; border: 1px solid rgba(255,255,255,0.25); }
-#outer-box { background-color: transparent; padding: 14px; }
-#input { background-color: rgba(255,255,255,0.10); color: #fff; border-radius: 12px; padding: 10px; margin: 6px; }
-#input image { min-width:0; min-height:0; max-width:0; max-height:0; margin:-100px; padding:0; opacity:0; -gtk-icon-transform:scale(0); }
-#entry { padding: 8px; color: #eee; }
-#entry:selected { background-color: rgba(255,255,255,0.16); border-radius: 10px; }
+* {
+    font-family: "JetBrainsMono Nerd Font", "Inter", sans-serif;
+    font-size: 13px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+window, #window {
+    background-color: rgba(14, 18, 22, 0.40);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 20px;
+}
+
+#outer-box {
+    background-color: transparent;
+    border: none;
+    border-radius: 20px;
+    padding: 14px;
+    margin: 0;
+}
+
+#input {
+    background-color: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    color: #F4F7F9;
+    padding: 10px 14px;
+    margin: 4px 4px 10px 4px;
+    caret-color: #F4F7F9;
+}
+#input:focus {
+    border-color: rgba(255, 255, 255, 0.30);
+    background-color: rgba(255, 255, 255, 0.14);
+}
+#input image {
+    opacity: 0;
+    min-width: 0;
+    min-height: 0;
+    max-width: 0;
+    max-height: 0;
+    padding: 0;
+    margin: -100px;
+    border: none;
+    background: transparent;
+    color: transparent;
+    -gtk-icon-transform: scale(0);
+}
+
+#scroll { background-color: transparent; margin: 0; border: none; }
+#inner-box { background-color: transparent; margin: 0; padding: 0; border: none; }
+#expander-box { background-color: transparent; border: none; }
+
+#entry {
+    background-color: transparent;
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin: 2px 2px;
+    color: #E3EAEE;
+    border: none;
+}
+#entry:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+    color: #F7FAFC;
+}
+#entry:selected {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+}
+#entry:selected #text { color: #FFFFFF; }
+
+#text { color: inherit; margin: 0 6px; background-color: transparent; }
+#img { margin-right: 10px; min-width: 20px; min-height: 20px; background-color: transparent; }
+
+scrollbar, scrollbar * { background-color: transparent; border: none; }
+slider {
+    background-color: rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+    min-height: 24px;
+}

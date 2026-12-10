@@ -1,5 +1,5 @@
 #!/bin/sh
-# chudos-menu — curated wofi application launcher for the ChudOS rice.
+# divinityos-menu — curated wofi application launcher for the DivinityOS rice.
 #
 # wofi's built-in drun source shows far too much (CLI tools, Qt/KDE internals,
 # helpers marked NoDisplay, debuggers, ...) for a HTPC-style desktop. This
@@ -24,7 +24,7 @@ DATA_DIRS="$DATA_DIRS:/usr/local/share/applications:/usr/share/applications"
 DATA_DIRS="$DATA_DIRS:${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share/applications"
 DATA_DIRS="$DATA_DIRS:/var/lib/flatpak/exports/share/applications"
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/chudos-menu.XXXXXX") || exit 1
+work=$(mktemp -d "${TMPDIR:-/tmp}/divinityos-menu.XXXXXX") || exit 1
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 map="$work/apps"
 
@@ -88,7 +88,7 @@ if pgrep -x wofi >/dev/null 2>&1; then
   pkill -x wofi
   exit 0
 fi
-choice=$(cut -f1 "$work/menu" | wofi --dmenu --prompt "⛧ Applications") || exit 0
+choice=$(cut -f1 "$work/menu" | wofi --dmenu --prompt "Applications" --style ~/.config/wofi/style.css --conf ~/.config/wofi/config) || exit 0
 [ -n "$choice" ] || exit 0
 
 id=$(awk -F'\t' -v s="$choice" '$1==s { print $2; exit }' "$work/menu")
