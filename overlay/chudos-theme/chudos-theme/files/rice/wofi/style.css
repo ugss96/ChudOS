@@ -32,8 +32,6 @@ window {
     margin: 4px 4px 10px 4px;
     caret-color: #F4F7F9;
 }
-#input image {
-    margin-left: -100px; color: #DCE6EB; margin-right: 8px; }
 #input:focus {
     border-color: rgba(255, 255, 255, 0.30);
     background: rgba(255, 255, 255, 0.11);
@@ -73,15 +71,6 @@ slider {
 }
 
 #input image {
-    margin: 0;
-    padding: 0;
-    min-width: 0;
-    min-height: 0;
-    -gtk-icon-size: 0;
-    opacity: 0;
-}
-
-#input image {
     min-width: 0;
     min-height: 0;
     margin: 0;
@@ -95,12 +84,12 @@ slider {
     opacity: 0;
     min-width: 0;
     min-height: 0;
+    max-width: 0;
+    max-height: 0;
     padding: 0;
     margin: -100px;
     border: none;
     background: transparent;
     color: transparent;
-}
-#input {
-    padding-left: 14px;
+    -gtk-icon-transform: scale(0);
 }
