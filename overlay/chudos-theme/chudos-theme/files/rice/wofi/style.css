@@ -7,7 +7,7 @@
 }
 
 window, #window {
-    background-color: rgba(14, 18, 22, 0.40);
+    background-color: rgba(20, 24, 30, 0.25);
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 20px;
 }
