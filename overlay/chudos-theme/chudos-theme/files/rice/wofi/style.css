@@ -79,3 +79,14 @@ slider {
     -gtk-icon-size: 0;
     opacity: 0;
 }
+
+#input image, #input * image, image {
+    -gtk-icon-transform: scale(0);
+    -gtk-icon-size: 0px;
+    min-width: 0px;
+    min-height: 0px;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+}
+#img { opacity: 1; min-width: 20px; min-height: 20px; -gtk-icon-transform: scale(1); }
