@@ -54,9 +54,10 @@
 - Login image asset used: `/home/brah/Downloads/login_lock screen.png` copied to repo `overlay/.../rice/chudos-login.png` and live `~/.face`/`~/.face.icon`/`~/.local/share/chudos/rice/chudos-login.png`. Social preview copied to `branding/github-social-preview.png`.
 
 ## Package/theme wiring
-- `chudos-theme` ebuild installs rice, quickshell config, sddm theme/config, wallpaper variants/default, scripts (including `chudos-bar-switch`, `chudos-actions`), and docs. Postinst runs wallpaper + `chudos-rice --system`.
+- `chudos-theme` ebuild installs rice, quickshell config, sddm theme/config, wallpaper variants/default, scripts (including `chudos-bar-switch`, `chudos-actions`), icon overrides, and docs. Postinst runs wallpaper + `chudos-rice --system`.
 - `chudos-rice` manages rice trees and also seeds XDG user-dirs/places files.
 - Desktop deps include cursor/icon support (`kde-plasma/breeze`, Papirus/Adwaita/bibata etc. in desktop/theme where relevant); Hyprland cursor config points to Breeze Light.
+- Folder icons: `Papirus-ChudOS-Dark` (inherits Papirus-Dark) overrides folder icons with white variants for Dolphin/GTK/Qt consistency.
 
 ## Build / release safety notes (critical)
 - **Do not use `./build.sh iso` alone after source changes** expecting rootfs updates; it repacks existing `build/rootfs`. Reinstall updated theme into `build/rootfs` before ISO rebuild.

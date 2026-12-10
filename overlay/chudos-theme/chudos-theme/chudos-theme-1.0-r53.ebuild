@@ -116,6 +116,12 @@ src_install() {
 	insinto /usr/share/icons/default
 	newins "${FILESDIR}"/system/icons-default/index.theme index.theme
 
+	# White folder icon overrides (Papirus-ChudOS-Dark inherits Papirus-Dark)
+	insinto /usr/share/icons/Papirus-ChudOS-Dark
+	doins "${FILESDIR}"/icons/Papirus-ChudOS-Dark/index.theme
+	mkdir -p "${ED}/usr/share/icons/Papirus-ChudOS-Dark"
+	cp -a "${FILESDIR}"/icons/Papirus-ChudOS-Dark/. "${ED}/usr/share/icons/Papirus-ChudOS-Dark/"
+
 	# xdg-desktop-portal defaults (Hyprland session). Install to /etc so we
 	# do not collide with portals.conf / hyprland-portals.conf owned by the
 	# xdg-desktop-portal and hyprland packages.

@@ -1,16 +1,16 @@
 -- ─────────────────────────────────────────────────────────────────────────────
---  DivinityOS — Hyprland
+--  ChudOS — Hyprland
 --  Black, translucent, blurred. Rounded, quiet, fast.
 --
---  divinityos-rice: Hyprland configuration (Lua)
+--  chudos-rice: Hyprland configuration (Lua)
 --
---  This file is installed to ~/.config/hypr/hyprland.lua by `divinityos-rice`.
+--  This file is installed to ~/.config/hypr/hyprland.lua by `chudos-rice`.
 --  Hyprland 0.57+ reads Lua configuration; hyprland.conf is no longer parsed.
---  Edit it freely — `divinityos-rice` will not overwrite a file you have modified
+--  Edit it freely — `chudos-rice` will not overwrite a file you have modified
 --  unless you pass --force.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-local colors = require("divinityos-colors")
+local colors = require("chudos-colors")
 
 -- ── Programs ────────────────────────────────────────────────────────────────
 local terminal  = "kitty"
@@ -18,21 +18,21 @@ local terminal2 = "foot"
 local editor    = "nvim"
 local fileman   = "dolphin"
 local browser   = "firefox-bin"
-local menu      = "divinityos-menu"
-local settings  = "divinityos-settings"
+local menu      = "chudos-menu"
+local settings  = "chudos-settings"
 
 -- ── Autostart ───────────────────────────────────────────────────────────────
 -- Hyprland runs these once the compositor is up. Keeping them in one event
 -- handler means a config reload never starts a second copy.
 hl.on("hyprland.start", function()
 	hl.exec_cmd("dbus-update-activation-environment --all 2>/dev/null || true")
-	hl.exec_cmd("divinityos-rice --ensure >/dev/null 2>&1 || true")
+	hl.exec_cmd("chudos-rice --ensure >/dev/null 2>&1 || true")
 	-- Portals, polkit, the mono shell (waybar+mako) and the wallpaper all
-	-- start from one helper, so every DivinityOS session behaves the same.
-	hl.exec_cmd("divinityos-autostart hyprland")
+	-- start from one helper, so every ChudOS session behaves the same.
+	hl.exec_cmd("chudos-autostart hyprland")
 	-- The bar pill follows this bridge. Start it here too so a stale root-owned
-	-- divinityos-autostart cannot leave Waybar showing only Discord.
-	hl.exec_cmd("dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:org.mpris.MediaPlayer2.divinityos 2>/dev/null | grep -q 'string' || divinityos-mpris >>/tmp/divinityos-mpris.log 2>&1 &")
+	-- chudos-autostart cannot leave Waybar showing only Discord.
+	hl.exec_cmd("dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner string:org.mpris.MediaPlayer2.chudos 2>/dev/null | grep -q 'string' || chudos-mpris >>/tmp/chudos-mpris.log 2>&1 &")
 	hl.exec_cmd("nm-applet --indicator")
 	hl.exec_cmd("blueman-applet")
 	hl.exec_cmd("wl-paste --type text --watch cliphist store")
@@ -40,7 +40,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("hyprctl setcursor Breeze_Light 24")
 	hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme prefer-dark 2>/dev/null || true")
 	hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark 2>/dev/null || true")
-	hl.exec_cmd("gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark 2>/dev/null || true")
+	hl.exec_cmd("gsettings set org.gnome.desktop.interface icon-theme Papirus-ChudOS-Dark 2>/dev/null || true")
 end)
 
 -- ── Environment ─────────────────────────────────────────────────────────────
@@ -332,7 +332,7 @@ hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 -- available. If the introspection typelib is missing it falls back to a
 -- floating window, so keep that one crisp and out of the compositor blur.
 hl.window_rule({
-	match   = { class = "^(divinityos-music)$" },
+	match   = { class = "^(chudos-music)$" },
 	float   = true,
 	no_blur = true,
 })
@@ -354,14 +354,14 @@ hl.bind(mod .. " + SHIFT + Escape", hl.dsp.exit())
 hl.bind(mod .. " + E",            hl.dsp.exec_cmd(fileman))
 hl.bind(mod .. " + B",            hl.dsp.exec_cmd(browser))
 hl.bind(mod .. " + D",            hl.dsp.exec_cmd(menu))
-hl.bind(mod .. " + X",            hl.dsp.exec_cmd("divinityos-actions"))
+hl.bind(mod .. " + X",            hl.dsp.exec_cmd("chudos-actions"))
 hl.bind(mod .. " + R",            hl.dsp.exec_cmd(menu))
-hl.bind(mod .. " + M",            hl.dsp.exec_cmd("divinityos-music --toggle"))
+hl.bind(mod .. " + M",            hl.dsp.exec_cmd("chudos-music --toggle"))
 hl.bind(mod .. " + I",            hl.dsp.exec_cmd(settings))
 hl.bind(mod .. " + SHIFT + I",    hl.dsp.exec_cmd(settings .. " --display"))
 hl.bind(mod .. " + V",            hl.dsp.exec_cmd("cliphist list | wofi --dmenu | cliphist decode | wl-copy"))
 hl.bind(mod .. " + Escape",       hl.dsp.exec_cmd("hyprlock"))
-hl.bind(mod .. " + P",            hl.dsp.exec_cmd("divinityos-rice --toggle-panel"))
+hl.bind(mod .. " + P",            hl.dsp.exec_cmd("chudos-rice --toggle-panel"))
 hl.bind(mod .. " + N",            hl.dsp.exec_cmd("makoctl dismiss -a"))
 hl.bind(mod .. " + F",            hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + SHIFT + F",    hl.dsp.window.fullscreen({ mode = "maximized" }))
@@ -420,24 +420,24 @@ hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("playerctl previous"),          
 hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl set 5%+"),                           { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"),                          { locked = true, repeating = true })
 
--- Screenshots (divinityos-shot wraps grim/slurp; no extra package needed)
+-- Screenshots (chudos-shot wraps grim/slurp; no extra package needed)
 -- Super+Shift+S is the snip key: drag a region, saved to
 -- ~/Pictures/Screenshots and copied to the clipboard.
-hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("divinityos-shot region"))
-hl.bind("Print",               hl.dsp.exec_cmd("divinityos-shot region --clipboard"))
-hl.bind("SHIFT + Print",       hl.dsp.exec_cmd("divinityos-shot window --clipboard"))
-hl.bind(mod .. " + Print",     hl.dsp.exec_cmd("divinityos-shot output --clipboard"))
-hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd("divinityos-shot region --save"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("chudos-shot region"))
+hl.bind("Print",               hl.dsp.exec_cmd("chudos-shot region --clipboard"))
+hl.bind("SHIFT + Print",       hl.dsp.exec_cmd("chudos-shot window --clipboard"))
+hl.bind(mod .. " + Print",     hl.dsp.exec_cmd("chudos-shot output --clipboard"))
+hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd("chudos-shot region --save"))
 
 -- Gaming helpers
-hl.bind(mod .. " + F1",       hl.dsp.exec_cmd("divinityos-cheatsheet"))
-hl.bind(mod .. " + G",        hl.dsp.exec_cmd("divinityos-gaming status"))
-hl.bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd("divinityos-gaming mangohud-toggle"))
-hl.bind(mod .. " + CTRL + G", hl.dsp.exec_cmd("divinityos-gaming gamescope"))
+hl.bind(mod .. " + F1",       hl.dsp.exec_cmd("chudos-cheatsheet"))
+hl.bind(mod .. " + G",        hl.dsp.exec_cmd("chudos-gaming status"))
+hl.bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd("chudos-gaming mangohud-toggle"))
+hl.bind(mod .. " + CTRL + G", hl.dsp.exec_cmd("chudos-gaming gamescope"))
 
 -- ── Machine-local overrides ─────────────────────────────────────────────────
 -- Hyprland puts this directory on package.path, so a file named local.lua is
--- found by require(). It is never installed or overwritten by divinityos-rice.
+-- found by require(). It is never installed or overwritten by chudos-rice.
 if package.searchpath and package.searchpath("local", package.path) then
 	require("local")
 end

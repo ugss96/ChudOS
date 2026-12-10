@@ -13,7 +13,16 @@ Scope {
   property bool edge: true
   property var activeWs: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.activeWorkspace : null
   property string activeTitle: Hyprland.activeToplevel ? (Hyprland.activeToplevel.title || "") : ""
-  property var player: Mpris.players.values.length > 0 ? Mpris.players.values[0] : null
+  function isAllowedPlayer(p) {
+    if (!p) return false;
+    var id = ((p.identity || "") + " " + (p.desktopEntry || "") + " " + (p.dbusName || "")).toLowerCase();
+    return id.indexOf("spotify") !== -1 || id.indexOf("soundcloud") !== -1 || id.indexOf("better") !== -1;
+  }
+  property var player: {
+    var vals = Mpris.players.values;
+    for (var i = 0; i < vals.length; i++) if (isAllowedPlayer(vals[i])) return vals[i];
+    return null;
+  }
   property bool showMusic: !!(player && ((player.trackTitle||"").trim().length > 0 || (player.trackArtist||"").trim().length > 0))
   property string track: {
     if (!player) return ""
