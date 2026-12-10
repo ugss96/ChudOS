@@ -1,10 +1,11 @@
 show=drun
-prompt=Applications
+prompt= 
 width=560
 height=420
 location=center
 insensitive=true
 allow_images=false
+image_size=0
 gtk_dark=true
 term=kitty
 matching=fuzzy
