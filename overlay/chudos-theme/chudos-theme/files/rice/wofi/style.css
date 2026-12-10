@@ -1,83 +1,90 @@
 * {
-    font-family: "JetBrainsMono Nerd Font", "Inter", sans-serif;
-    font-size: 13px;
-    border: none;
-    outline: none;
-    box-shadow: none;
+  font-family: "JetBrainsMono Nerd Font", "Inter", sans-serif;
+  font-size: 13px;
+  border: none;
+  outline: none;
+  box-shadow: none;
 }
 
-window, #window {
-    background-color: rgba(18, 22, 28, 0.20);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 20px;
+#window {
+  background-color: rgba(18, 22, 28, 0.35);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 20px;
 }
 
 #outer-box {
-    background-color: transparent;
-    border: none;
-    border-radius: 20px;
-    padding: 14px;
-    margin: 0;
+  background-color: transparent;
+  background-image: none;
+  margin: 0;
+  padding: 14px;
+  border-radius: 20px;
 }
 
 #input {
-    background-color: rgba(255, 255, 255, 0.10);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 12px;
-    color: #F4F7F9;
-    padding: 10px 14px;
-    margin: 4px 4px 10px 4px;
-    caret-color: #F4F7F9;
-}
-#input:focus {
-    border-color: rgba(255, 255, 255, 0.30);
-    background-color: rgba(255, 255, 255, 0.14);
-}
-#input image {
-    opacity: 0;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    margin: -100px;
-    border: none;
-    background: transparent;
-    color: transparent;
-    -gtk-icon-transform: scale(0);
+  background-color: rgba(255, 255, 255, 0.10);
+  background-image: none;
+  color: #F4F7F9;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 4px 4px 10px 4px;
+  caret-color: #F4F7F9;
 }
 
-#scroll { background-color: transparent; margin: 0; border: none; }
-#inner-box { background-color: transparent; margin: 0; padding: 0; border: none; }
-#expander-box { background-color: transparent; border: none; }
+#input:focus {
+  border-color: rgba(255, 255, 255, 0.30);
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+#input image {
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: -100px;
+  border: none;
+  background: transparent;
+  -gtk-icon-transform: scale(0);
+}
+
+#scroll, #inner-box, #expander-box {
+  background-color: transparent;
+  background-image: none;
+  margin: 0;
+  padding: 0;
+}
 
 #entry {
-    background-color: transparent;
-    border-radius: 12px;
-    padding: 9px 12px;
-    margin: 2px 2px;
-    color: #E3EAEE;
-    border: none;
+  background-color: transparent;
+  background-image: none;
+  color: #E3EAEE;
+  border-radius: 12px;
+  padding: 9px 12px;
+  margin: 2px 2px;
 }
+
+#entry #text {
+  color: #E3EAEE;
+  background-color: transparent;
+}
+
 #entry:hover {
-    background-color: rgba(255, 255, 255, 0.07);
-    color: #F7FAFC;
+  background-color: rgba(255, 255, 255, 0.07);
 }
+
 #entry:selected {
-    background-color: rgba(255, 255, 255, 0.16);
-    color: #FFFFFF;
-}
-#entry:selected #text { color: #FFFFFF; }
-
-#text { color: inherit; margin: 0 6px; background-color: transparent; }
-#img { margin-right: 10px; min-width: 20px; min-height: 20px; background-color: transparent; }
-
-scrollbar, scrollbar * { background-color: transparent; border: none; }
-slider {
-    background-color: rgba(255, 255, 255, 0.22);
-    border-radius: 4px;
-    min-height: 24px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
 }
 
-#scroll, #inner-box, #outer-box, #expander-box, #text, #entry {
-    background-color: transparent;
+#entry:selected #text {
+  color: #FFFFFF;
 }
-#entry:selected { background-color: rgba(255,255,255,0.16); }
+
+#img {
+  background-color: transparent;
+  margin-right: 10px;
+  min-width: 20px;
+  min-height: 20px;
+}
