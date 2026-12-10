@@ -37,8 +37,6 @@ window, #window {
     opacity: 0;
     min-width: 0;
     min-height: 0;
-    max-width: 0;
-    max-height: 0;
     padding: 0;
     margin: -100px;
     border: none;
