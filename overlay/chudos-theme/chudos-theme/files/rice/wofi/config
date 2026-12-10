@@ -1,12 +1,8 @@
-# ChudOS wofi config
 show=drun
-prompt=
+prompt=Applications
 width=560
 height=420
 location=center
-anchor=center
-halign=fill
-line_wrap=word
 insensitive=true
 allow_images=false
 gtk_dark=true
@@ -15,5 +11,4 @@ matching=fuzzy
 sort_order=default
 hide_scroll=true
 no_actions=true
-orientation=vertical
 content_halign=start
