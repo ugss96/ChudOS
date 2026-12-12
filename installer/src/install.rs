@@ -1152,7 +1152,8 @@ fn record_install(r: &Runner, cfg: &InstallConfig, _p: &Partitions) -> Result<()
 }
 
 fn teardown_target(r: &Runner) {
-    // Best effort, deepest first.
+    // Best effort, deepest first. Only unmount paths that are actually mounted,
+    // and only close LUKS mapping when it exists, to avoid noisy cleanup errors.
     let candidates = [
         format!("{TARGET}/var/tmp"),
         format!("{TARGET}/var/log"),
@@ -1163,10 +1164,27 @@ fn teardown_target(r: &Runner) {
         TARGET.to_string(),
     ];
     for c in candidates {
+        let mounted = std::process::Command::new("findmnt")
+            .args(["-rn", "-T", c.as_str()])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !mounted {
+            continue;
+        }
         let _ = r.try_run("umount", &["-R", c.as_str()]);
-        let _ = r.try_run("umount", &["-l", c.as_str()]);
+        let mounted = std::process::Command::new("findmnt")
+            .args(["-rn", "-T", c.as_str()])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if mounted {
+            let _ = r.try_run("umount", &["-l", c.as_str()]);
+        }
     }
-    let _ = r.try_run("cryptsetup", &["close", CRYPT_NAME]);
+    if std::path::Path::new(&format!("/dev/mapper/{CRYPT_NAME}")).exists() {
+        let _ = r.try_run("cryptsetup", &["close", CRYPT_NAME]);
+    }
 }
 
 fn chrono_now() -> String {
