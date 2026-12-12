@@ -23,6 +23,17 @@ sudo install -m 0644 branding/issue build/rootfs/etc/issue.logo
 sudo install -m 0644 branding/lsb-release build/rootfs/etc/lsb-release
 sudo rm -f build/rootfs/etc/gentoo-release
 
+echo "==> Sync rootfs kernel/modules into chroot (ISO dracut uses chroot)"
+kver="$(ls -1 build/rootfs/lib/modules 2>/dev/null | sort -V | tail -n1)"
+if [ -n "$kver" ] && [ -f "build/rootfs/boot/vmlinuz-$kver" ]; then
+  sudo mkdir -p build/chroot/boot build/chroot/lib/modules
+  sudo cp -a "build/rootfs/boot/vmlinuz-$kver" build/chroot/boot/
+  sudo cp -a "build/rootfs/boot/config-$kver" "build/rootfs/boot/System.map-$kver" build/chroot/boot/ 2>/dev/null || true
+  sudo rm -rf "build/chroot/lib/modules/$kver"
+  sudo cp -a "build/rootfs/lib/modules/$kver" "build/chroot/lib/modules/$kver"
+  sudo rm -f build/chroot/boot/vmlinuz-*divinityos* build/chroot/boot/config-*divinityos* build/chroot/boot/System.map-*divinityos* build/chroot/boot/*divinityos*fragment* build/chroot/boot/initramfs-*divinityos*.img
+fi
+
 echo "==> Remove stale kernel/initramfs/module leftovers"
 # Safety net: keep only module/initramfs artifacts that match kernels present.
 for root in build/rootfs build/chroot; do
@@ -30,15 +41,15 @@ for root in build/rootfs build/chroot; do
   for img in "$root"/boot/initramfs-*.img; do
     [ -e "$img" ] || continue
     b="$(basename "$img")"
-    kver="${b#initramfs-}"; kver="${kver%.img}"
-    [ -f "$root/boot/vmlinuz-$kver" ] && continue
+    img_kver="${b#initramfs-}"; img_kver="${img_kver%.img}"
+    [ -f "$root/boot/vmlinuz-$img_kver" ] && continue
     [ "$b" = "initramfs-chudos.img" ] && continue
     sudo rm -f "$img"
   done
   for mod in "$root"/lib/modules/*; do
     [ -d "$mod" ] || continue
-    kver="$(basename "$mod")"
-    [ -f "$root/boot/vmlinuz-$kver" ] && continue
+    mod_kver="$(basename "$mod")"
+    [ -f "$root/boot/vmlinuz-$mod_kver" ] && continue
     sudo rm -rf "$mod"
   done
 done
