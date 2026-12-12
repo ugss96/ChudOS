@@ -84,8 +84,6 @@ apply_wallpaper() {
   # Apply wallpaper-derived accent (borders/bar/highlights).
   if command -v chudos-accent >/dev/null 2>&1; then
     chudos-accent "$png" >/dev/null 2>&1 || true
-  elif command -v divinityos-accent >/dev/null 2>&1; then
-    divinityos-accent "$png" >/dev/null 2>&1 || true
   fi
 
   # Keep waypaper showing only the fitted wallpaper
@@ -116,7 +114,7 @@ use_xdg_state = False
 CFG
 
   if [[ -n ${WAYLAND_DISPLAY:-} ]] || pgrep -x Hyprland >/dev/null 2>&1; then
-    if command -v hyprctl >/dev/null 2>&1 && hyprctl hyprpaper listloaded >/dev/null 2>&1; then
+    if command -v hyprctl >/dev/null 2>&1 && { hyprctl hyprpaper listactive >/dev/null 2>&1 || hyprctl hyprpaper listloaded >/dev/null 2>&1; }; then
       hyprctl hyprpaper unload all >/dev/null 2>&1 || true
       hyprctl hyprpaper preload "$png" >/dev/null 2>&1 || true
       hyprctl hyprpaper wallpaper ",${png}" >/dev/null 2>&1 || true

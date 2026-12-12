@@ -1065,7 +1065,12 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
                 TARGET,
                 "/bin/bash",
                 "-lc",
-                "ls /lib/modules | sort -V | tail -n1",
+                "kver=\"\"; \
+                 for d in $(ls -1 /lib/modules 2>/dev/null | sort -V -r); do \
+                   if [ -f \"/boot/vmlinuz-$d\" ] || [ -f \"/boot/vmlinuz-chudos\" ]; then kver=\"$d\"; break; fi; \
+                 done; \
+                 if [ -z \"$kver\" ]; then kver=\"$(ls -1 /lib/modules 2>/dev/null | sort -V | tail -n1)\"; fi; \
+                 printf '%s' \"$kver\"",
             ],
         )
         .unwrap_or_default();
@@ -1107,15 +1112,22 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
          # first: a missing /etc/modprobe.d used to abort the whole install\n\
          # here (the ISO ships it empty, so it never existed).\n\
          install -d -m 0755 /etc/modprobe.d /etc/dracut.conf.d\n\
-         cat > /etc/dracut.conf.d/10-chudos.conf <<'EOF'\n\
-         force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci btrfs dm_crypt \"\n\
-         compress=\"zstd\"\n\
-         hostonly=\"yes\"\n\
-         early_microcode=\"yes\"\n\
-         EOF\n\
          KVER={kver}\n\
+         # Remove stale live/old dracut configs and initramfs leftovers.\n\
+         rm -f /etc/dracut.conf.d/*-live.conf || true\n\
+         for img in /boot/initramfs-*.img; do b=\"$(basename \"$img\")\"; k=\"${{b#initramfs-}}\"; k=\"${{k%.img}}\"; if [ -f \"/boot/vmlinuz-$k\" ] || [ \"$b\" = \"initramfs-$KVER.img\" ]; then continue; fi; rm -f \"$img\"; done\n\
+         cat > /etc/dracut.conf.d/10-chudos.conf <<'EOF'\n\
+         hostonly=\"no\"\n\
+         compress=\"zstd\"\n\
+         early_microcode=\"yes\"\n\
+         force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme nvme_core usb-storage uas xhci_pci ehci_pci virtio_blk virtio_pci virtio_scsi btrfs ext4 xfs vfat dm_mod dm_crypt crc32c_intel \"\n\
+         EOF\n\
+         # Remove stale module trees that don't match the selected kernel.\n\
+         for d in /lib/modules/*; do [ -d \"$d\" ] || continue; b=\"$(basename \"$d\")\"; [ \"$b\" = \"$KVER\" ] && continue; [ -f \"/boot/vmlinuz-$b\" ] && continue; mv \"$d\" \"/root/${{b}}.stale\" 2>/dev/null || rm -rf \"$d\"; done\n\
          {nvidia_extra}\
-         dracut --force --kver {kver}{extra} /boot/initramfs-{kver}.img\n",
+         dracut --force --no-hostonly --kver {kver}{extra} /boot/initramfs-{kver}.img\n\
+         # Ensure GRUB sees a matching initramfs for the installed kernel.\n\
+         if [ -f \"/boot/vmlinuz-$KVER\" ] && [ ! -f \"/boot/initramfs-$KVER.img\" ]; then echo 'warning: initramfs missing after dracut' >&2; exit 1; fi\n",
         kver = kver,
         extra = extra,
         nvidia_extra = nvidia_extra

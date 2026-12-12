@@ -62,14 +62,19 @@ pub fn kernel_cmdline(cfg: &InstallConfig, root_uuid: &str) -> String {
         Encryption::Luks => {
             // rd.luks.name=<uuid>=<name> opens the container in the initramfs
             // and creates /dev/mapper/<name>; root then points at the mapper.
+            // For LUKS we must set root explicitly to the mapper device.
             parts.push(format!("rd.luks.name={root_uuid}={CRYPT_NAME}"));
             parts.push(format!("root=/dev/mapper/{CRYPT_NAME}"));
+            if cfg.filesystem == Filesystem::Btrfs {
+                parts.push("rootflags=subvol=@".into());
+            }
         }
-        Encryption::None => parts.push(format!("root=UUID={root_uuid}")),
-    }
-
-    if cfg.filesystem == Filesystem::Btrfs {
-        parts.push("rootflags=subvol=@".into());
+        Encryption::None => {
+            // Do not duplicate root=/rootflags= for non-LUKS installs:
+            // grub-mkconfig generates the correct root=UUID and btrfs
+            // rootflags from the mounted target. Duplicates can override
+            // GRUB's generated values and break boot.
+        }
     }
 
     // NVIDIA's proprietary driver only modesets if it is asked to at boot.

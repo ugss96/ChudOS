@@ -175,10 +175,19 @@ if [[ ! -f "$HOME/.local/share/user-places.xbel" && -f /usr/share/chudos/rice/xd
 fi
 
 # ── wallpaper (auto-select by monitor resolution) ───────────────────────────
+# hyprpaper draws the wallpaper; chudos-wallpaper only talks to it over IPC.
+if running hyprpaper; then
+	note "hyprpaper already running"
+elif command -v hyprpaper >/dev/null 2>&1; then
+	note "starting hyprpaper"
+	hyprpaper >>"$log" 2>&1 &
+	for _ in 1 2 3 4 5; do
+		sleep 1
+		{ hyprctl hyprpaper listactive >/dev/null 2>&1 || hyprctl hyprpaper listloaded >/dev/null 2>&1; } && break
+	done
+fi
 if command -v chudos-wallpaper >/dev/null 2>&1; then
 	note "selecting wallpaper for monitor"
-	chudos-wallpaper --quiet >>"$log" 2>&1 || true
-elif command -v chudos-wallpaper >/dev/null 2>&1; then
 	chudos-wallpaper --quiet >>"$log" 2>&1 || true
 fi
 

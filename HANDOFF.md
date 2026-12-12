@@ -1,9 +1,9 @@
 # ChudOS handoff (current state)
 
 ## Identity / naming
-- Distro name: **ChudOS** (rebrand from DivinityOS/WebOS applied across repo source/config/scripts/overlay/docs/installer/branding).
-- Repo: `https://github.com/ugss96/ChudOS.git` (local `/home/brah/WebOS`, branch `main`).
-- No tracked `DivinityOS/WebOS` name matches remain in source.
+- Distro name: **ChudOS** (rebrand applied across repo source/config/scripts/overlay/docs/installer/branding).
+- Repo: `https://github.com/ugss96/ChudOS.git` (local clone, branch `main`).
+- No tracked old distro-name matches should remain in source (except intentional cleanup patterns where needed).
 - Kernel packaging renamed to ChudOS: `overlay/sys-kernel/chudos-kernel/`, `overlay/sys-kernel/chudos-kernel-sources/`, `overlay/eclass/chudos-kernel.eclass`, profile/config refs updated.
 
 ## Repo structure (important paths)
@@ -35,15 +35,15 @@
   - Center music pill (shows paused/track present, hides when closed).
   - Tray, updater, wallpaper, stats, vol/net, clock, power. Action icon opens actions/menu.
 - Bar mode: `~/.config/chudos/bar-mode` (quickshell). Switcher: `~/.local/bin/chudos-bar-switch` (symlinked) / repo `overlay/.../files/system/chudos-bar-switch`.
-- Startup/autostart: `~/.local/bin/divinityos-autostart` and repo `overlay/.../files/system/chudos-autostart` respect bar mode, start Quickshell when selected, create/update XDG user dirs, apply monitor-selected wallpaper.
-- Wallpaper/accent scripts: `~/.local/bin/divinityos-accent`, `~/.local/bin/divinityos-bar-settings` patched to restart active bar only (no Waybar relaunch when Quickshell active).
+- Startup/autostart: ``chudos-autostart`` and repo `overlay/.../files/system/chudos-autostart` respect bar mode, start Quickshell when selected, create/update XDG user dirs, apply monitor-selected wallpaper.
+- Wallpaper/accent scripts: `chudos-accent`, `chudos-bar-settings` restart active bar only (no Waybar relaunch when Quickshell active).
 - Wallpaper system: `overlay/.../files/system/chudos-wallpaper` (and `~/.local/bin/chudos-wallpaper`)
   - Auto-selects best bundled variant by monitor resolution (exact or closest aspect/size).
   - Applies via hyprpaper; writes Waypaper config to show only the fitted wallpaper (`~/.local/state/chudos/current/` symlink).
   - Variants bundled in repo: `overlay/chudos-theme/chudos-theme/files/rice/wallpapers/variants/` (`1920x1080, 2560x1440, 2560x1600, 2880x1800, 3840x2160` PNG). Ebuild installs variants and defaults 3840x2160 as fallback.
 - Menus/UI style:
   - Wofi: `~/.config/wofi/style.css` + `config` (repo `overlay/.../rice/wofi/`), frosted dark, plain search prompt.
-  - Quick actions: `~/.local/bin/divinityos-actions` (symlinked as `chudos-actions`), prompt ``; repo `overlay/.../files/system/chudos-actions`.
+  - Quick actions: ``chudos-actions`` (symlinked as `chudos-actions`), prompt ``; repo `overlay/.../files/system/chudos-actions`.
   - Wlogout: frosted style (`~/.config/wlogout/style.css`, repo `overlay/.../rice/wlogout/style.css`).
   - Mako: frosted notifications (`~/.config/mako/config`, repo copies).
 - Hyprland/lock: `~/.config/hypr/hyprland.lua` tuned for frosted look (lower blur passes for perf), workspace binds/scroll support 1-9. Hyprlock updated for local login image path (`~/.local/share/chudos/rice/chudos-login.png`).
@@ -68,10 +68,10 @@
 
 ## Suggested sudo rebuild/install sequence (user-run)
 ```bash
-cd /home/brah/WebOS/installer && cargo build --release --offline
+cd installer && cargo build --release --offline
 # reinstall updated chudos-theme into build/rootfs (ebuild manifest/install per project flow)
 # inject/copy built installer into build/rootfs as needed
-cd /home/brah/WebOS && sudo ./build.sh iso
+sudo ./build.sh iso
 # copy ISO to Ventoy, sync, sha256 verify
 ```
 (Use the exact commands from `CHUDOS-STATUS.txt` for your local build layout; ensure theme is reinstalled into `build/rootfs` first.)

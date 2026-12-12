@@ -34,7 +34,7 @@ Scope {
   Timer { interval: 1500; running: true; repeat: true; onTriggered: { readBar.running=false; readBar.running=true } }
   Process {
     id: readBar
-    command: ["sh","-lc","cat ~/.config/chudos/bar.json 2>/dev/null || cat ~/.config/divinityos/bar.json 2>/dev/null || echo '{\"position\":\"top\",\"edge\":true}'"]
+    command: ["sh","-lc","cat ~/.config/chudos/bar.json 2>/dev/null || echo '{\"position\":\"top\",\"edge\":true}'"]
     stdout: SplitParser { onRead: data => { try { var j=JSON.parse(data); if(j.position) root.pos=j.position; if(j.edge!==undefined) root.edge=!!j.edge } catch(e){} } }
     Component.onCompleted: running = true
   }

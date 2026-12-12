@@ -30,8 +30,11 @@ impl std::fmt::Display for Source {
 
 /// Directories that may hold a mounted live root, most likely first.
 const DIR_CANDIDATES: &[&str] = &[
+    "/run/rootfsbase",
+    "/run/initramfs/rootfsbase",
     "/run/initramfs/live",
     "/run/initramfs/live/LiveOS",
+    "/run/initramfs/squashfs",
     "/run/rootfs",
     "/run/chudos/rootfs",
     "/mnt/live",
@@ -98,19 +101,30 @@ pub fn is_chudos_root(path: &Path) -> bool {
     if !path.join("etc").is_dir() || !path.join("usr").is_dir() {
         return false;
     }
-    // And, on ChudOS, this one.
+    // ChudOS marker.
     if path.join("etc/chudos-release").is_file() {
         return true;
     }
-    // Fall back to any os-release that mentions us.
+    // os-release marker.
     let os_release = path.join("etc/os-release");
     if let Ok(text) = std::fs::read_to_string(&os_release) {
-        if text.contains("ID=chudos") || text.contains("ChudOS") {
+        let lower = text.to_lowercase();
+        if lower.contains("id=chudos") || lower.contains("chudos") {
+            return true;
+        }
+        // Legacy image marker (pre-rename builds).
+        if lower.contains("id=") && lower.contains("gentoo") && path.join("usr/bin/chudos-installer").is_file() {
             return true;
         }
     }
-    // A Gentoo root with our overlay and our kernel is good enough for CI.
-    path.join("usr/local/portage/chudos").is_dir()
+    // Common image markers.
+    if path.join("usr/bin/chudos-installer").is_file()
+        || path.join("usr/share/chudos").is_dir()
+        || path.join("usr/local/portage/chudos").is_dir()
+    {
+        return true;
+    }
+    false
 }
 
 /// One-line description for the preflight output.
@@ -133,19 +147,82 @@ pub fn ensure_mounted(mountpoint: &str) -> Result<()> {
     }
     std::fs::create_dir_all(mp).context("creating live mountpoint")?;
 
-    for image in ["/run/initramfs/live/live/chudos.squashfs", "/live/chudos.squashfs"] {
-        if Path::new(image).is_file() {
-            let status = std::process::Command::new("mount")
-                .args(["-t", "squashfs", "-o", "loop,ro", image, mountpoint])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .context("mounting the live squashfs")?;
-            if status.success() {
-                return Ok(());
+    // Accept an already-mounted root if present (dmsquash-live layouts vary).
+    for cand in DIR_CANDIDATES {
+        let p = Path::new(cand);
+        if is_chudos_root(p) {
+            return Ok(());
+        }
+    }
+    if let Ok(mounts) = std::fs::read_to_string("/proc/mounts") {
+        for line in mounts.lines() {
+            if let Some(mnt) = line.split_whitespace().nth(1) {
+                let p = Path::new(mnt);
+                if is_chudos_root(p) {
+                    return Ok(());
+                }
             }
         }
     }
-    bail!("could not mount the live filesystem at {mountpoint}")
+
+    let mut images: Vec<String> = vec![
+        "/run/initramfs/live/LiveOS/squashfs.img".into(),
+        "/run/initramfs/live/live/chudos.squashfs".into(),
+        "/run/initramfs/live/chudos.squashfs".into(),
+        "/live/chudos.squashfs".into(),
+    ];
+    // Scan common live locations for *.squashfs / squashfs.img.
+    for dir in ["/run/initramfs/live", "/run/initramfs/livedev", "/run/initramfs", "/run"] {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for e in entries.flatten() {
+                let p = e.path();
+                if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+                    let is_img = name == "squashfs.img"
+                        || name.ends_with(".squashfs")
+                        || name.ends_with(".squashimg");
+                    if is_img && p.is_file() {
+                        let s = p.display().to_string();
+                        if !images.contains(&s) {
+                            images.push(s);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut tried: Vec<String> = Vec::new();
+    for image in images {
+        if !Path::new(&image).is_file() {
+            continue;
+        }
+        let status = std::process::Command::new("mount")
+            .args(["-t", "squashfs", "-o", "loop,ro", &image, mountpoint])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .context("mounting the live squashfs")?;
+        if status.success() {
+            if is_chudos_root(mp) {
+                return Ok(());
+            }
+            tried.push(format!("{image} (mounted but did not look like a system root)"));
+            let _ = std::process::Command::new("umount")
+                .arg(mountpoint)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        } else {
+            tried.push(format!("{image} (mount failed)"));
+        }
+    }
+
+    if tried.is_empty() {
+        bail!(
+            "could not find a live squashfs image to mount (checked /run/initramfs/live and common locations)"
+        );
+    }
+    bail!("could not mount a usable live filesystem at {mountpoint}: {}", tried.join("; "))
 }
