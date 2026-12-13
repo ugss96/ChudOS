@@ -21,6 +21,13 @@ note() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >>"$log"; }
 
 note "start (compositor=$COMPOSITOR shell=$SHELL_KIND)"
 
+# NVIDIA desktop GPUs can hover in a lower PowerMizer state and cause
+# frame-time spikes when load ramps. Prefer max performance for the session.
+if command -v nvidia-settings >/dev/null 2>&1 && lsmod 2>/dev/null | grep -q '^nvidia '; then
+	nvidia-settings -a '[gpu:0]/GpuPowerMizerMode=1' >>"$log" 2>&1 || true
+	note "nvidia PowerMizer set to Prefer Maximum Performance"
+fi
+
 # chudos-session also calls this as a fallback for rice copies that predate the
 # Hyprland exec-once lines. Serialize so only one instance starts services.
 # A directory lock is used instead of flock: the daemons started below would
