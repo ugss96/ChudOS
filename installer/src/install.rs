@@ -1206,6 +1206,13 @@ fn record_install(r: &Runner, cfg: &InstallConfig, _p: &Partitions) -> Result<()
 }
 
 fn teardown_target(r: &Runner) {
+    // A daemon started from the chroot (historically ananicy-cpp) can keep a
+    // reference under the target and make umount fail with "target is busy".
+    // Service starts are gone from configure, but kill any leftover process
+    // from an older build before unmounting.
+    let _ = r.try_run("pkill", &["-f", "/usr/bin/ananicy-cpp"]);
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    let _ = r.try_run("sync", &[] as &[&str]);
     // Best effort, deepest first. Use exact mountpoint checks (-M), not -T
     // (which returns success for any path under a mounted tree and caused
     // noisy "not mounted" / lazy-unmount loops at the end of installs).
