@@ -176,6 +176,17 @@ chroot_sh 'pkgs="$(qlist -I 2>/dev/null | grep "^kde-plasma/" | grep -Ev "^kde-p
 chroot_sh "emerge --quiet-build=y --changed-use --oneshot gui-apps/waybar" \
 	|| warn "waybar rebuild with ChudOS USE flags failed"
 
+# A reused chroot keeps nvidia-drivers built against the old kernel name.
+# Rebuild it against the current chudos kernel so the modules land under
+# /lib/modules/${KREL}/ and the installer does not have to fall back to
+# nouveau. Failure is non-fatal: an AMD/Intel system has no nvidia modules
+# anyway, and the installer detects the missing stack.
+chroot_sh "if qlist -Iq x11-drivers/nvidia-drivers >/dev/null 2>&1; then
+	emerge --quiet-build=y --oneshot x11-drivers/nvidia-drivers
+fi" || warn "nvidia-drivers rebuild against ${KREL} failed; image will use nouveau"
+chroot_sh "modinfo -k '${KREL}' nvidia >/dev/null 2>&1" \
+	|| warn "nvidia.ko is not present for ${KREL} (open-source modesetting will be used)"
+
 # Only the ChudOS session should be offered by SDDM. The upstream
 # hyprland.desktop starts a bare Hyprland with no rice, which is exactly the
 # "no bar / no portals / no fastfetch" failure mode.

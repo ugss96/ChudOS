@@ -313,6 +313,16 @@ impl InstallConfig {
         }
         if self.user_password.is_empty() {
             errs.push("user password is empty".into());
+        } else if self.user_password.len() < 8 {
+            // pam_pwquality in the target rejects short passwords with a
+            // confusing "Weak password: too short." message mid-install.
+            // Catch it here, before anything is written.
+            errs.push("user password must be at least 8 characters".into());
+        } else if self.user_password == self.username {
+            errs.push("user password must not be the same as the username".into());
+        }
+        if !self.root_password.is_empty() && self.root_password.len() < 8 {
+            errs.push("root password must be at least 8 characters".into());
         }
         if self.user_password != self.root_password && self.root_password.is_empty() {
             // Not an error, but worth saying out loud on the summary page.

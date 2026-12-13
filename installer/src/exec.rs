@@ -46,6 +46,16 @@ impl Runner {
             .append(true)
             .open(&log_path)
             .with_context(|| format!("opening log {}", log_path.display()))?;
+        // The log contains the partition layout and may contain password
+        // prompts. Keep it private to root, not world-readable.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(
+                &log_path,
+                std::fs::Permissions::from_mode(0o600),
+            );
+        }
         Ok(Self {
             log_path,
             log: Mutex::new(file),

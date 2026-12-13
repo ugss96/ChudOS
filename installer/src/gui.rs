@@ -404,7 +404,7 @@ impl InstallerGui {
 
         for (i, d) in app.disks.iter().enumerate() {
             let rect = Rect::from_min_size(
-                ui.cursor().min + egui::Vec2::new(0.0, i as f32 * row_h),
+                list_rect.min + egui::Vec2::new(0.0, i as f32 * row_h),
                 egui::Vec2::new(w, row_h - 6.0),
             );
             let sel = i == app.cursor;
@@ -460,7 +460,7 @@ impl InstallerGui {
 
         for (i, f) in all.iter().enumerate() {
             let rect = Rect::from_min_size(
-                ui.cursor().min + egui::Vec2::new(0.0, i as f32 * row_h),
+                list_rect.min + egui::Vec2::new(0.0, i as f32 * row_h),
                 egui::Vec2::new(w, row_h - 8.0),
             );
             let sel = i == app.cursor;
@@ -504,7 +504,7 @@ impl InstallerGui {
 
         for (i, e) in all.iter().enumerate() {
             let rect = Rect::from_min_size(
-                ui.cursor().min + egui::Vec2::new(0.0, i as f32 * row_h),
+                list_rect.min + egui::Vec2::new(0.0, i as f32 * row_h),
                 egui::Vec2::new(w, row_h - 8.0),
             );
             let sel = i == app.cursor;
@@ -618,7 +618,7 @@ impl InstallerGui {
 
         for (i, (label, value)) in options.iter().enumerate() {
             let rect = Rect::from_min_size(
-                ui.cursor().min + egui::Vec2::new(0.0, i as f32 * row_h),
+                list_rect.min + egui::Vec2::new(0.0, i as f32 * row_h),
                 egui::Vec2::new(w, row_h - 6.0),
             );
             let sel = i == app.cursor;
@@ -662,7 +662,7 @@ impl InstallerGui {
 
         for (i, (label, value)) in options.iter().enumerate() {
             let rect = Rect::from_min_size(
-                ui.cursor().min + egui::Vec2::new(0.0, i as f32 * row_h),
+                list_rect.min + egui::Vec2::new(0.0, i as f32 * row_h),
                 egui::Vec2::new(w, row_h - 6.0),
             );
             let sel = i == app.cursor;

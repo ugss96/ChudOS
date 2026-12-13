@@ -34,6 +34,8 @@ app-shells/zsh-completions
 app-shells/starship
 app-arch/libarchive
 app-portage/portage-utils
+sys-boot/os-prober
+sys-kernel/module-rebuild
 dev-libs/glib
 dev-libs/libdbusmenu
 dev-debug/strace

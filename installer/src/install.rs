@@ -55,6 +55,11 @@ fn preserve_log(r: &Runner) {
             let _ = std::fs::create_dir_all(dir);
         }
         let _ = std::fs::copy(r.log_path(), &dst);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o600));
+        }
     }
 }
 
@@ -733,8 +738,16 @@ chmod 444 /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
     // Defined before the profile branch below: Flatpak and the baseline
     // theming stack are installed on Minimal too, not just GUI profiles.
     s.push_str(
-        "emerge_app() { emerge --quiet --noreplace \"$@\" >/dev/null 2>&1 || echo \"warning: could not emerge $*\" >&2; }\n\
-         remove_app() { emerge --quiet --unmerge \"$@\" >/dev/null 2>&1 || echo \"warning: could not unmerge $*\" >&2; }\n\n",
+        "emerge_app() { emerge --noreplace \"$@\" || echo \"warning: could not emerge $*\" >&2; }\n\
+         remove_app() { emerge --unmerge \"$@\" || echo \"warning: could not unmerge $*\" >&2; }\n\
+         emerge_app sys-boot/os-prober\n\
+         # Out-of-tree modules are only rebuilt automatically when the package\n\
+         # is in world and @module-rebuild is installed. nvidia-drivers comes\n\
+         # from @desktop, not world, so make it explicit here.\n\
+         if command -v qlist >/dev/null 2>&1 && qlist -Iq x11-drivers/nvidia-drivers >/dev/null 2>&1; then\n\
+           grep -qxF 'x11-drivers/nvidia-drivers' /var/lib/portage/world 2>/dev/null || \\\n\
+             printf '%s\\n' 'x11-drivers/nvidia-drivers' >> /var/lib/portage/world\n\
+         fi\n\n",
     );
 
     // ── gaming stack baked into the live image ──────────────────────────
@@ -797,13 +810,14 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/chudos/gami
     s.push_str(&services.join(" "));
     s.push_str("; do\n  if [[ -x /etc/init.d/$svc ]]; then rc-update add \"$svc\" default >/dev/null 2>&1 || true; fi\ndone\n");
     // app-admin/ananicy-cpp installs its OpenRC script as ananicy-cpp.initd on
-    // Gentoo. The short name silently does nothing, so probe both and start it
-    // now as well as enabling it for the next boot.
+    // Gentoo. The short name silently does nothing, so probe both. Never start
+    // it here: /run is the live host's OpenRC, so `rc-service start` would
+    // launch a host daemon that pins the target and breaks teardown. The
+    // service starts on first boot, inside the installed system.
     s.push_str(
         "for svc in ananicy-cpp.initd ananicy-cpp; do\n\
            if [[ -x /etc/init.d/$svc ]]; then\n\
              rc-update add \"$svc\" default >/dev/null 2>&1 || true\n\
-             rc-service \"$svc\" start >/dev/null 2>&1 || true\n\
              break\n\
            fi\n\
          done\n",
@@ -871,7 +885,10 @@ printf 'Gaming stack was not selected during installation.\n' > /etc/chudos/gami
     // shell, so always strip it from the installed system along with its
     // session and config, regardless of profile.
     s.push_str(
-        "emerge --quiet --unmerge gui-apps/noctalia >/dev/null 2>&1 || true\n\
+        "if command -v qlist >/dev/null 2>&1 && qlist -Iq gui-apps/noctalia 2>/dev/null | grep -q .; then\n\
+           emerge --quiet --unmerge gui-apps/noctalia >/dev/null 2>&1 || \\\n\
+             echo 'warning: could not unmerge gui-apps/noctalia' >&2\n\
+         fi\n\
          rm -f /usr/share/wayland-sessions/chudos-noctalia.desktop\n\
          rm -rf /usr/share/chudos/noctalia /etc/skel/.config/noctalia /root/.config/noctalia\n",
     );
@@ -1115,8 +1132,9 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
            rm -f /usr/lib/dracut/dracut.conf.d/10-nvidia-drivers.conf\n\
            printf 'force_drivers+=\" nvidia nvidia_modeset nvidia_uvm nvidia_drm \"\\n' > /etc/dracut.conf.d/nvidia.conf\n\
          else\n\
-           echo 'warning: NVIDIA selected but nvidia modules are missing for ${KVER:-unknown}; removing stale NVIDIA config and keeping nouveau/modesetting' >&2\n\
-           rm -f /etc/dracut.conf.d/nvidia.conf /etc/modprobe.d/blacklist-nouveau.conf\n\
+           echo \"warning: NVIDIA selected but nvidia modules are missing for $KVER; removing stale NVIDIA config and keeping nouveau/modesetting\" >&2\n\
+           rm -f /etc/dracut.conf.d/nvidia.conf /etc/modprobe.d/blacklist-nouveau.conf /etc/modprobe.d/zz-*-live-nvidia.conf\n\
+           echo \"warning: after first boot, rebuild them with: emerge --oneshot x11-drivers/nvidia-drivers\" >&2\n\
          fi\n"
     } else {
         ""
@@ -1138,10 +1156,23 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
          hostonly=\"no\"\n\
          compress=\"zstd\"\n\
          early_microcode=\"yes\"\n\
-         force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme nvme_core usb-storage xhci_pci ehci_pci virtio_blk virtio_pci virtio_scsi btrfs ext4 xfs vfat dm_mod dm_crypt crc32c_intel \"\n\
+         force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme nvme_core usb-storage xhci_pci ehci_pci virtio_blk virtio_pci virtio_scsi btrfs ext4 xfs vfat dm_mod dm_crypt \"\n\
          EOF\n\
-         # Remove stale module trees that don't match the selected kernel.\n\
-         for d in /lib/modules/*; do [ -d \"$d\" ] || continue; b=\"$(basename \"$d\")\"; [ \"$b\" = \"$KVER\" ] && continue; [ -f \"/boot/vmlinuz-$b\" ] && continue; mv \"$d\" \"/root/${{b}}.stale\" 2>/dev/null || rm -rf \"$d\"; done\n\
+         # Remove stale module trees that don't match the selected kernel, but
+         # never discard a tree still owned by an installed package (for
+         # example an out-of-tree driver built for an older release): it may be
+         # the only copy of those modules.
+         for d in /lib/modules/*; do\n\
+           [ -d \"$d\" ] || continue\n\
+           b=\"$(basename \"$d\")\"\n\
+           [ \"$b\" = \"$KVER\" ] && continue\n\
+           [ -f \"/boot/vmlinuz-$b\" ] && continue\n\
+           if grep -rql \"/lib/modules/$b/\" /var/db/pkg/*/*/CONTENTS 2>/dev/null; then\n\
+             echo \"keeping module tree $b: owned by an installed package\" >&2\n\
+             continue\n\
+           fi\n\
+           mv \"$d\" \"/root/${{b}}.stale\" 2>/dev/null || rm -rf \"$d\"\n\
+         done\n\
          {nvidia_extra}\
          dracut --force --no-hostonly --kver {kver}{extra} /boot/initramfs-{kver}.img\n\
          # Ensure GRUB sees a matching initramfs for the installed kernel.\n\
@@ -1164,6 +1195,11 @@ fn record_install(r: &Runner, cfg: &InstallConfig, _p: &Partitions) -> Result<()
         std::fs::create_dir_all(&dst_dir).ok();
         let dst = format!("{dst_dir}/chudos-install.log");
         let _ = std::fs::copy(r.log_path(), &dst);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o600));
+        }
     }
     let _ = cfg;
     Ok(())
