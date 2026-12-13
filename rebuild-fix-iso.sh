@@ -11,19 +11,48 @@ cd installer
 cargo build --release --offline
 cd ..
 
-echo "==> Sync overlay"
+echo "==> Sync overlay and repair candidate profile symlinks"
+# The image keeps its repo under /var/db/repos/chudos (that path exists both on
+# the host and inside the rootfs). The build chroot uses /usr/local/portage.
+sudo install -d build/rootfs/var/db/repos/chudos build/chroot/usr/local/portage
 sudo rsync -a --delete overlay/ build/rootfs/var/db/repos/chudos/
+sudo rsync -a --delete overlay/ build/chroot/usr/local/portage/chudos/
+# Keep the host's local ChudOS repo in sync too, if present.
+if [ -d /var/db/repos/chudos ]; then
+  sudo rsync -a --delete overlay/ /var/db/repos/chudos/
+fi
+# Pre-rebrand images pointed make.profile at a profile directory that no longer
+# exists, so Portage refused every merge. Point it at the live ChudOS profile.
+sudo ln -sfn ../../var/db/repos/chudos/profiles/default/linux/amd64/chudos \
+  build/rootfs/etc/portage/make.profile
+sudo ln -sfn ../../usr/local/portage/chudos/profiles/default/linux/amd64/chudos \
+  build/chroot/etc/portage/make.profile
 
 echo "==> Refresh Portage sets and package config in the image"
-sudo install -d build/rootfs/etc/portage/sets
+sudo install -d build/rootfs/etc/portage/sets build/chroot/etc/portage/sets
 sudo cp -a config/sets/. build/rootfs/etc/portage/sets/
-for d in package.use package.license package.accept_keywords package.mask package.env env; do
-  [ -d "config/$d" ] || continue
-  sudo install -d "build/rootfs/etc/portage/$d"
-  sudo rm -f "build/rootfs/etc/portage/$d"/* 2>/dev/null || true
-  sudo cp -a "config/$d/." "build/rootfs/etc/portage/$d/"
+sudo cp -a config/sets/. build/chroot/etc/portage/sets/
+for root in build/rootfs build/chroot; do
+  for d in package.use package.license package.accept_keywords package.mask package.env env; do
+    [ -d "config/$d" ] || continue
+    sudo install -d "$root/etc/portage/$d"
+    sudo rm -f "$root/etc/portage/$d"/* 2>/dev/null || true
+    sudo cp -a "config/$d/." "$root/etc/portage/$d/"
+  done
+  sudo install -m 0644 config/make.conf "$root/etc/portage/make.conf"
 done
-sudo install -m 0644 config/make.conf build/rootfs/etc/portage/make.conf
+# Rootfs repos.conf must keep location=/var/db/repos/chudos; the chroot uses the
+# source-tree location /usr/local/portage/chudos.
+sudo install -d build/rootfs/etc/portage/repos.conf build/chroot/etc/portage/repos.conf
+sudo cp -a config/repos.conf/*.conf build/chroot/etc/portage/repos.conf/
+sudo rm -f build/rootfs/etc/portage/repos.conf/*.conf 2>/dev/null || true
+sudo cp -a config/repos.conf/*.conf build/rootfs/etc/portage/repos.conf/
+sudo tee build/rootfs/etc/portage/repos.conf/chudos.conf >/dev/null <<'EOF'
+[chudos]
+location = /var/db/repos/chudos
+priority = 100
+auto-sync = no
+EOF
 
 echo "==> Refresh branding in existing rootfs"
 sudo install -d build/rootfs/etc build/rootfs/usr/lib
@@ -93,8 +122,21 @@ if sudo find build/rootfs \( -iname '*divinity*' -o -iname '*webos*' -o -iname '
   exit 1
 fi
 
+echo "==> Repair host Portage profile if broken"
+# The host profile may still point at the removed pre-rebrand overlay, which
+# breaks any emerge/ebuild command on the host (including manifest regen).
+if [ -L /etc/portage/make.profile ] && [ ! -e /etc/portage/make.profile ]; then
+  if [ -d /var/db/repos/chudos/profiles/default/linux/amd64/chudos ]; then
+    sudo ln -sfn ../../var/db/repos/chudos/profiles/default/linux/amd64/chudos /etc/portage/make.profile
+    echo "fixed host /etc/portage/make.profile"
+  fi
+fi
+
 echo "==> Reinstall theme and inject fixed installer"
-sudo ebuild overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild manifest
+# Manifest regeneration uses the host's Portage config; the host profile may be
+# broken after the rebrand. The ebuild has no SRC_URI, so the manifest is not
+# required for this --nodeps install. Regenerate only if it works.
+sudo ebuild overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild manifest 2>/dev/null || true
 sudo env ROOT="$PWD/build/rootfs" PORTAGE_CONFIGROOT="$PWD/build/rootfs" emerge --unmerge chudos-theme/chudos-theme 2>/dev/null || true
 sudo env ROOT="$PWD/build/rootfs" PORTAGE_CONFIGROOT="$PWD/build/rootfs" emerge --oneshot --nodeps --jobs=1 --quiet-build=n chudos-theme/chudos-theme
 sudo install -Dm0755 installer/target/release/chudos-installer build/rootfs/usr/bin/chudos-installer
