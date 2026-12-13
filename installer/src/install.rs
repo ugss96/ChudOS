@@ -553,11 +553,28 @@ fn enter_chroot(r: &Runner) -> Result<()> {
     Ok(())
 }
 
+fn mounted(path: &str) -> bool {
+    std::process::Command::new("findmnt")
+        .args(["-rn", "-M", path])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+fn unmount_best_effort(r: &Runner, path: &str) {
+    if !mounted(path) {
+        return;
+    }
+    let _ = r.try_run("umount", &["-R", path]);
+    if mounted(path) {
+        let _ = r.try_run("umount", &["-l", path]);
+    }
+}
+
 fn leave_chroot(r: &Runner) -> Result<()> {
     for dst in ["/run", "/sys", "/proc", "/dev"] {
         let target = format!("{TARGET}{dst}");
-        let _ = r.try_run("umount", &["-R", &target]);
-        let _ = r.try_run("umount", &["-l", &target]);
+        unmount_best_effort(r, &target);
     }
     Ok(())
 }
@@ -1098,7 +1115,8 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
            rm -f /usr/lib/dracut/dracut.conf.d/10-nvidia-drivers.conf\n\
            printf 'force_drivers+=\" nvidia nvidia_modeset nvidia_uvm nvidia_drm \"\\n' > /etc/dracut.conf.d/nvidia.conf\n\
          else\n\
-           echo 'warning: NVIDIA selected but nvidia modules are missing; keeping nouveau/modesetting' >&2\n\
+           echo 'warning: NVIDIA selected but nvidia modules are missing for ${KVER:-unknown}; removing stale NVIDIA config and keeping nouveau/modesetting' >&2\n\
+           rm -f /etc/dracut.conf.d/nvidia.conf /etc/modprobe.d/blacklist-nouveau.conf\n\
          fi\n"
     } else {
         ""
@@ -1120,7 +1138,7 @@ fn build_initramfs(r: &Runner, cfg: &InstallConfig, p: &Partitions) -> Result<()
          hostonly=\"no\"\n\
          compress=\"zstd\"\n\
          early_microcode=\"yes\"\n\
-         force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme nvme_core usb-storage uas xhci_pci ehci_pci virtio_blk virtio_pci virtio_scsi btrfs ext4 xfs vfat dm_mod dm_crypt crc32c_intel \"\n\
+         force_drivers+=\" overlay squashfs loop isofs sr_mod sd_mod ahci nvme nvme_core usb-storage xhci_pci ehci_pci virtio_blk virtio_pci virtio_scsi btrfs ext4 xfs vfat dm_mod dm_crypt crc32c_intel \"\n\
          EOF\n\
          # Remove stale module trees that don't match the selected kernel.\n\
          for d in /lib/modules/*; do [ -d \"$d\" ] || continue; b=\"$(basename \"$d\")\"; [ \"$b\" = \"$KVER\" ] && continue; [ -f \"/boot/vmlinuz-$b\" ] && continue; mv \"$d\" \"/root/${{b}}.stale\" 2>/dev/null || rm -rf \"$d\"; done\n\
@@ -1152,8 +1170,9 @@ fn record_install(r: &Runner, cfg: &InstallConfig, _p: &Partitions) -> Result<()
 }
 
 fn teardown_target(r: &Runner) {
-    // Best effort, deepest first. Only unmount paths that are actually mounted,
-    // and only close LUKS mapping when it exists, to avoid noisy cleanup errors.
+    // Best effort, deepest first. Use exact mountpoint checks (-M), not -T
+    // (which returns success for any path under a mounted tree and caused
+    // noisy "not mounted" / lazy-unmount loops at the end of installs).
     let candidates = [
         format!("{TARGET}/var/tmp"),
         format!("{TARGET}/var/log"),
@@ -1164,23 +1183,7 @@ fn teardown_target(r: &Runner) {
         TARGET.to_string(),
     ];
     for c in candidates {
-        let mounted = std::process::Command::new("findmnt")
-            .args(["-rn", "-T", c.as_str()])
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        if !mounted {
-            continue;
-        }
-        let _ = r.try_run("umount", &["-R", c.as_str()]);
-        let mounted = std::process::Command::new("findmnt")
-            .args(["-rn", "-T", c.as_str()])
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        if mounted {
-            let _ = r.try_run("umount", &["-l", c.as_str()]);
-        }
+        unmount_best_effort(r, &c);
     }
     if std::path::Path::new(&format!("/dev/mapper/{CRYPT_NAME}")).exists() {
         let _ = r.try_run("cryptsetup", &["close", CRYPT_NAME]);
