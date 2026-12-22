@@ -258,7 +258,7 @@ Scope {
               acceptedButtons: Qt.LeftButton | Qt.RightButton
               onClicked: (m) => {
                 if (m.button === Qt.RightButton) runDetached("pavucontrol")
-                else runDetached("QT_STYLE_OVERRIDE=Fusion QT_QUICK_CONTROLS_STYLE=org.kde.desktop kcmshell6 kcm_pulseaudio || pavucontrol")
+                else runDetached("pwvucontrol || pavucontrol-qt || pavucontrol")
               }
             }
           }
