@@ -1,3 +1,4 @@
+//@ pragma UseQApplication
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -102,7 +103,7 @@ Scope {
           anchors.horizontalCenter: parent.horizontalCenter
           anchors.verticalCenter: parent.verticalCenter
           height: 28
-          width: visible ? Math.min(420, musicText.implicitWidth + 34) : 0
+          width: visible ? Math.min(parent.width - 260, musicText.implicitWidth + 34) : 0
           radius: 14
           color: musicMa.containsMouse ? "#36ffffff" : "#1affffff"
           border.width: 1; border.color: musicMa.containsMouse ? "#40ffffff" : "#24ffffff"
@@ -110,8 +111,8 @@ Scope {
           Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
           Behavior on color { ColorAnimation { duration: 140 } }
           Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 10; text: "󰎈"; color: "#f2f7fa"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-          Text { id: musicText; anchors.centerIn: parent; anchors.horizontalCenterOffset: 6; width: parent.width - 36; horizontalAlignment: Text.AlignHCenter; text: root.track
-            color: "#f5f8fa"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font"; font.bold: true; elide: Text.ElideRight; maximumLineCount: 1 }
+          Text { id: musicText; anchors.centerIn: parent; anchors.horizontalCenterOffset: 6; width: Math.max(0, parent.width - 36); horizontalAlignment: Text.AlignHCenter; text: root.track
+            color: "#f5f8fa"; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font"; font.bold: true; elide: Text.ElideNone; maximumLineCount: 1 }
           MouseArea { id: musicMa; anchors.fill: parent; enabled: musicPill.visible; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("chudos-music --toggle") }
         }
 
@@ -168,7 +169,7 @@ Scope {
             Behavior on opacity { NumberAnimation { duration: 150 } } }
 
           Item { Layout.fillWidth: true }
-          Item { Layout.preferredWidth: root.showMusic ? Math.min(420, musicText.implicitWidth + 28) : 0; Layout.preferredHeight: 26 }
+          Item { Layout.preferredWidth: root.showMusic ? Math.min(bar.width - 520, musicText.implicitWidth + 28) : 0; Layout.preferredHeight: 26 }
           Item { Layout.fillWidth: true }
 
           // tray (background apps)
@@ -191,13 +192,25 @@ Scope {
                   smooth: true
                   asynchronous: true
                 }
+                QsMenuAnchor {
+                  id: trayMenu
+                  menu: trayItem.modelData.menu
+                  anchor.window: bar
+                  anchor.rect.x: trayItem.mapToItem(frame, trayItem.width / 2, 0).x
+                  anchor.rect.y: trayItem.mapToItem(frame, 0, trayItem.height).y
+                  anchor.rect.width: 1
+                  anchor.rect.height: 1
+                }
                 MouseArea {
                   id: trayMa
                   anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                   acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                   onClicked: (m) => {
                     if (m.button === Qt.LeftButton) trayItem.modelData.activate()
-                    else trayItem.modelData.secondaryActivate()
+                    else if (m.button === Qt.RightButton) {
+                      if (trayItem.modelData.menu) trayMenu.open()
+                      else trayItem.modelData.secondaryActivate()
+                    } else trayItem.modelData.secondaryActivate()
                   }
                 }
               }
@@ -236,11 +249,18 @@ Scope {
 
           // volume
           Rectangle {
+            id: volBtn
             width: 28; height: 26; radius: 10
             color: volMa.containsMouse ? "#2affffff" : "transparent"
             Behavior on color { ColorAnimation { duration: 140 } }
             Text { anchors.centerIn: parent; text: "󰕾"; color: volMa.containsMouse ? "#ffffff" : "#dde7ec"; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-            MouseArea { id: volMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: runDetached("pavucontrol") }
+            MouseArea { id: volMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+              acceptedButtons: Qt.LeftButton | Qt.RightButton
+              onClicked: (m) => {
+                if (m.button === Qt.RightButton) runDetached("pavucontrol")
+                else runDetached("kcmshell6 kcm_pulseaudio || pavucontrol")
+              }
+            }
           }
 
           // network
