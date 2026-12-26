@@ -1,85 +1,78 @@
 #!/usr/bin/env bash
-# ChudOS top-level build entry point.
+# DopeOS top-level build entry point (Artix/OpenRC base).
 #
-#   ./build.sh all | fetch | bootstrap | kernel | rootfs | iso
+#   ./build.sh all | bootstrap | rootfs | iso | repo
 #   ./build.sh clean | distclean | status | help
 #
 # Environment knobs (all optional):
-#   CHUDOS_ARCH=amd64|arm64      target architecture            (default amd64)
-#   CHUDOS_JOBS=N                make/emerge parallelism        (default nproc)
-#   CHUDOS_BUILD_DIR=path        scratch directory              (default ./build)
-#   CHUDOS_STAGE3_VARIANT=openrc|systemd|nomultilib
-#   CHUDOS_MIRROR=url            Gentoo distfiles mirror
-#   CHUDOS_PORTAGE_MIRROR=url    Gentoo portage snapshot mirror
-#   CHUDOS_KERNEL_SERIES=6.12    kernel series (also selects the patchset)
-#   CHUDOS_FORCE=1               run on a non-Gentoo host
-#   CHUDOS_DEBUG=1               echo every command
+#   DOPEOS_ARCH=x86_64|aarch64   target architecture            (default x86_64)
+#   DOPEOS_JOBS=N                parallelism                    (default nproc)
+#   DOPEOS_BUILD_DIR=path        scratch directory              (default ./build)
+#   DOPEOS_INIT=openrc           init system                    (default openrc)
+#   DOPEOS_KERNEL_PKG=linux-zen  kernel package                 (default linux-zen)
+#   DOPEOS_MIRROR=url            Artix mirror
+#   DOPEOS_FORCE=1               run on a non-Artix host
+#   DOPEOS_DEBUG=1               echo every command
 #
 set -Eeuo pipefail
 
-CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-export CHUDOS_ROOT
+DOPEOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+export DOPEOS_ROOT
 # shellcheck source=scripts/lib/common.sh
-source "${CHUDOS_ROOT}/scripts/lib/common.sh"
+source "${DOPEOS_ROOT}/scripts/lib/common.sh"
 
 usage() {
-	# Print the comment header (everything after the shebang, up to the first
-	# line of code) with the leading "# " stripped.
 	awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
 	cat <<-'EOF'
 
 	Stages:
-	  fetch      download stage3, portage snapshot and the kernel patchset
-	  bootstrap  unpack stage3, apply config/, emerge the base system
-	  kernel     build sys-kernel/chudos-kernel inside the chroot
-	  rootfs     emerge chudos-base/desktop/gaming/theme, install branding
+	  bootstrap  basestrap/pacstrap base system into build/chroot
+	  rootfs     install DopeOS packages, branding, services, Calamares
 	  iso        build squashfs + initramfs + hybrid GRUB ISO
-	  all        fetch -> bootstrap -> kernel -> rootfs -> iso
+	  repo       build/sign/publish the DopeOS package repository
+	  all        bootstrap -> rootfs -> iso
 	EOF
 }
 
 cmd_all() {
-	cmd_fetch
 	cmd_bootstrap
-	cmd_kernel
 	cmd_rootfs
 	cmd_iso
-	step "ChudOS ${CHUDOS_VERSION_FULL} built"
+	step "DopeOS ${DOPEOS_VERSION_FULL} built"
 	step "  ISO: ${ISO_OUT}"
 	step "  sha256: $(cut -d' ' -f1 "${ISO_OUT}.sha256" 2>/dev/null || echo n/a)"
 }
 
-cmd_fetch()      { bash "${CHUDOS_ROOT}/scripts/00-fetch.sh"; }
-cmd_bootstrap()  { bash "${CHUDOS_ROOT}/scripts/10-bootstrap.sh"; }
-cmd_kernel()     { bash "${CHUDOS_ROOT}/scripts/20-kernel.sh"; }
-cmd_rootfs()     { bash "${CHUDOS_ROOT}/scripts/30-rootfs.sh"; }
-cmd_iso()        { bash "${CHUDOS_ROOT}/scripts/40-iso.sh"; }
+cmd_bootstrap()  { bash "${DOPEOS_ROOT}/scripts/10-bootstrap.sh"; }
+cmd_rootfs()     { bash "${DOPEOS_ROOT}/scripts/30-rootfs.sh"; }
+cmd_iso()        { bash "${DOPEOS_ROOT}/scripts/40-iso.sh"; }
+cmd_repo()       { bash "${DOPEOS_ROOT}/dopeos-repo/build-repo.sh"; }
 
 cmd_clean() {
-	step "removing ${CHUDOS_BUILD_DIR}/{rootfs,iso,iso-staging}"
-	rm -rf -- "${CHUDOS_BUILD_DIR}/rootfs" "${CHUDOS_BUILD_DIR}/iso" \
-	          "${CHUDOS_BUILD_DIR}/iso-staging" "${CHUDOS_BUILD_DIR}/cache"
+	step "removing ${DOPEOS_BUILD_DIR}/{rootfs,iso,iso-staging}"
+	rm -rf -- "${DOPEOS_BUILD_DIR}/rootfs" "${DOPEOS_BUILD_DIR}/iso" \
+	          "${DOPEOS_BUILD_DIR}/iso-staging" "${DOPEOS_BUILD_DIR}/cache"
 	ok "cleaned (chroot and downloads kept; use distclean to remove those too)"
 }
 
 cmd_distclean() {
 	cmd_clean
-	step "removing ${CHUDOS_BUILD_DIR} entirely"
+	step "removing ${DOPEOS_BUILD_DIR} entirely"
 	umount_chroot 2>/dev/null || true
-	rm -rf -- "${CHUDOS_BUILD_DIR}"
+	rm -rf -- "${DOPEOS_BUILD_DIR}"
 	ok "distcleaned"
 }
 
 cmd_status() {
 	require_root
 	load_branding
-	printf '%s\n' "ChudOS ${CHUDOS_VERSION_FULL} (${CHUDOS_CODENAME})"
-	printf '  root        : %s\n' "${CHUDOS_ROOT}"
-	printf '  build dir   : %s\n' "${CHUDOS_BUILD_DIR}"
-	printf '  arch        : %s (%s)\n' "${CHUDOS_ARCH}" "${CHUDOS_STAGE3_VARIANT}"
-	printf '  jobs        : %s\n' "${CHUDOS_JOBS}"
+	printf '%s\n' "DopeOS ${DOPEOS_VERSION_FULL} (${DOPEOS_CODENAME})"
+	printf '  root        : %s\n' "${DOPEOS_ROOT}"
+	printf '  build dir   : %s\n' "${DOPEOS_BUILD_DIR}"
+	printf '  arch        : %s\n' "${DOPEOS_ARCH}"
+	printf '  init        : %s\n' "${DOPEOS_INIT}"
+	printf '  kernel      : %s\n' "${DOPEOS_KERNEL_PKG}"
 	printf '  chroot      : %s\n' "$([ -d "${CHROOT}/etc" ] && echo present || echo absent)"
-	printf '  kernel tree : %s\n' "$([ -d "${CHROOT}/usr/src/linux" ] && echo present || echo absent)"
 	printf '  rootfs      : %s\n' "$([ -d "${BUILD_DIR}/rootfs" ] && du -sh "${BUILD_DIR}/rootfs" | cut -f1 || echo absent)"
 	printf '  iso         : %s\n' "$([ -f "${ISO_OUT}" ] && du -h "${ISO_OUT}" | cut -f1 || echo absent)"
 	check_host_tools
@@ -89,11 +82,10 @@ main() {
 	[[ $# -ge 1 ]] || { usage; exit 1; }
 	case "$1" in
 		all)       cmd_all ;;
-		fetch)     cmd_fetch ;;
 		bootstrap) cmd_bootstrap ;;
-		kernel)    cmd_kernel ;;
 		rootfs)    cmd_rootfs ;;
 		iso)       cmd_iso ;;
+		repo)      cmd_repo ;;
 		clean)     cmd_clean ;;
 		distclean) cmd_distclean ;;
 		status)    cmd_status ;;

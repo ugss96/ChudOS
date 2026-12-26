@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=DopeOS Lock
+Description=Login screen styled like the DopeOS hyprlock screen
+Author=DopeOS
+Copyright=(c) 2026 DopeOS
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=dopeos-lock
+Theme-API=2.0
+QtVersion=6

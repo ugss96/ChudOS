@@ -1,2 +1,2 @@
-amd64 default/linux/amd64/chudos stable
-arm64 default/linux/arm64/chudos stable
+amd64 default/linux/amd64/dopeos stable
+arm64 default/linux/arm64/dopeos stable

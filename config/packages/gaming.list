@@ -1,0 +1,13 @@
+# Gaming / performance (optional in Calamares)
+steam
+lutris
+gamemode
+lib32-gamemode
+mangohud
+lib32-mangohud
+gamescope
+wine
+winetricks
+vulkan-radeon
+lib32-vulkan-radeon
+lib32-mesa

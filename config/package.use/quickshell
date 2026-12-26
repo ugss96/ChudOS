@@ -1,0 +1,2 @@
+# gui-apps/quickshell[crash-handler] requires cpptrace with unwind.
+dev-cpp/cpptrace unwind

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# dopeos-update-indicator — Quickshell update badge for DopeOS.
+# Outputs JSON for the shell: an icon when pacman updates are available, empty
+# otherwise. The count is cached for a short time to avoid hammering mirrors.
+set -u
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dopeos"
+CACHE="$CACHE_DIR/update-indicator.count"
+LOCK="$CACHE_DIR/update-indicator.lock"
+BUSY="$CACHE_DIR/update-indicator.busy"
+UPDATE_LOG="/var/log/dopeos-update.log"
+MAX_AGE="${DOPEOS_UPDATE_CHECK_AGE:-300}"
+
+count_updates() {
+	local n
+	if command -v checkupdates >/dev/null 2>&1; then
+		n="$(checkupdates 2>/dev/null | grep -c . || printf '0')"
+	else
+		n="$(pacman -Qu 2>/dev/null | grep -c . || printf '0')"
+	fi
+	printf '%s\n' "${n%%[[:space:]]*}"
+}
+
+refresh() {
+	mkdir -p "$CACHE_DIR"
+	(
+		exec 9>"$LOCK"
+		flock -n 9 || exit 0
+		count_updates >"$CACHE"
+	) >/dev/null 2>&1 &
+}
+
+clear_cache() {
+	rm -f "$CACHE" "$BUSY"
+}
+
+case "${1:---check}" in
+	--check)
+		# While the updater window is open, show nothing instead of a stale count.
+		if [[ -e "$BUSY" ]]; then
+			printf '{"text":"","tooltip":"Update in progress","class":"none"}\n'
+			exit 0
+		fi
+		n=0
+		age=$MAX_AGE
+		if [[ -r "$CACHE" ]]; then
+			read -r n <"$CACHE" || n=0
+			ts="$(stat -c %Y "$CACHE" 2>/dev/null || printf '0')"
+			uts="$(stat -c %Y "$UPDATE_LOG" 2>/dev/null || printf '0')"
+			age=$(( $(date +%s) - ts ))
+			(( uts > ts )) && age=$MAX_AGE
+		fi
+		[[ "$n" =~ ^[0-9]+$ ]] || n=0
+		if (( age >= MAX_AGE )); then refresh; fi
+		if (( n > 0 )); then
+			printf '{"text":"⟳","tooltip":"%s update(s) available — click to run dopeos-update","class":"available"}\n' "$n"
+		else
+			printf '{"text":"","tooltip":"No updates available","class":"none"}\n'
+		fi
+		;;
+	--update)
+		clear_cache
+		: >"$BUSY"
+		setsid kitty --title 'DopeOS Update' -e sudo dopeos-update >/dev/null 2>&1 &
+		pid=$!
+		(
+			wait "$pid" 2>/dev/null || true
+			clear_cache
+			refresh
+			sleep 2
+		) >/dev/null 2>&1 &
+		;;
+	--clear)
+		clear_cache
+		refresh
+		;;
+	*)
+		printf '{"text":"","tooltip":"","class":"none"}\n'
+		;;
+esac

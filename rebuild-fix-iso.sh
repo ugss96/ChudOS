@@ -12,20 +12,20 @@ cargo build --release --offline
 cd ..
 
 echo "==> Sync overlay and repair candidate profile symlinks"
-# The image keeps its repo under /var/db/repos/chudos (that path exists both on
+# The image keeps its repo under /var/db/repos/dopeos (that path exists both on
 # the host and inside the rootfs). The build chroot uses /usr/local/portage.
-sudo install -d build/rootfs/var/db/repos/chudos build/chroot/usr/local/portage
-sudo rsync -a --delete overlay/ build/rootfs/var/db/repos/chudos/
-sudo rsync -a --delete overlay/ build/chroot/usr/local/portage/chudos/
-# Keep the host's local ChudOS repo in sync too, if present.
-if [ -d /var/db/repos/chudos ]; then
-  sudo rsync -a --delete overlay/ /var/db/repos/chudos/
+sudo install -d build/rootfs/var/db/repos/dopeos build/chroot/usr/local/portage
+sudo rsync -a --delete overlay/ build/rootfs/var/db/repos/dopeos/
+sudo rsync -a --delete overlay/ build/chroot/usr/local/portage/dopeos/
+# Keep the host's local DopeOS repo in sync too, if present.
+if [ -d /var/db/repos/dopeos ]; then
+  sudo rsync -a --delete overlay/ /var/db/repos/dopeos/
 fi
 # Pre-rebrand images pointed make.profile at a profile directory that no longer
-# exists, so Portage refused every merge. Point it at the live ChudOS profile.
-sudo ln -sfn ../../var/db/repos/chudos/profiles/default/linux/amd64/chudos \
+# exists, so Portage refused every merge. Point it at the live DopeOS profile.
+sudo ln -sfn ../../var/db/repos/dopeos/profiles/default/linux/amd64/dopeos \
   build/rootfs/etc/portage/make.profile
-sudo ln -sfn ../../usr/local/portage/chudos/profiles/default/linux/amd64/chudos \
+sudo ln -sfn ../../usr/local/portage/dopeos/profiles/default/linux/amd64/dopeos \
   build/chroot/etc/portage/make.profile
 
 echo "==> Refresh Portage sets and package config in the image"
@@ -41,15 +41,15 @@ for root in build/rootfs build/chroot; do
   done
   sudo install -m 0644 config/make.conf "$root/etc/portage/make.conf"
 done
-# Rootfs repos.conf must keep location=/var/db/repos/chudos; the chroot uses the
-# source-tree location /usr/local/portage/chudos.
+# Rootfs repos.conf must keep location=/var/db/repos/dopeos; the chroot uses the
+# source-tree location /usr/local/portage/dopeos.
 sudo install -d build/rootfs/etc/portage/repos.conf build/chroot/etc/portage/repos.conf
 sudo cp -a config/repos.conf/*.conf build/chroot/etc/portage/repos.conf/
 sudo rm -f build/rootfs/etc/portage/repos.conf/*.conf 2>/dev/null || true
 sudo cp -a config/repos.conf/*.conf build/rootfs/etc/portage/repos.conf/
-sudo tee build/rootfs/etc/portage/repos.conf/chudos.conf >/dev/null <<'EOF'
-[chudos]
-location = /var/db/repos/chudos
+sudo tee build/rootfs/etc/portage/repos.conf/dopeos.conf >/dev/null <<'EOF'
+[dopeos]
+location = /var/db/repos/dopeos
 priority = 100
 auto-sync = no
 EOF
@@ -83,7 +83,7 @@ for root in build/rootfs build/chroot; do
     b="$(basename "$img")"
     img_kver="${b#initramfs-}"; img_kver="${img_kver%.img}"
     [ -f "$root/boot/vmlinuz-$img_kver" ] && continue
-    [ "$b" = "initramfs-chudos.img" ] && continue
+    [ "$b" = "initramfs-dopeos.img" ] && continue
     sudo rm -f "$img"
   done
   for mod in "$root"/lib/modules/*; do
@@ -98,15 +98,15 @@ echo "==> Purge pre-rebrand files and packages from the image"
 for root in build/rootfs build/chroot; do
   [ -d "$root" ] || continue
   # Old overlay, package database entries, portage config, skel/Kvantum/
-  # fastfetch assets and GTK backups from before the ChudOS rename. Without
+  # fastfetch assets and GTK backups from before the DopeOS rename. Without
   # this the image keeps shipping the old name even though the source tree is
   # clean. The old theme seeded /etc/skel from its own rice, so drop those
-  # seeds too; the current ChudOS theme hook repopulates them from the new
+  # seeds too; the current DopeOS theme hook repopulates them from the new
   # rice below.
   sudo rm -rf "$root/etc/skel/.config" "$root/etc/skel/.local"
   sudo find "$root" \( -iname '*divinity*' -o -iname '*webos*' -o -iname '*sanus*' \) -prune -exec rm -rf {} + 2>/dev/null || true
   sudo find "$root/etc" -name '._cfg*' -delete 2>/dev/null || true
-  sudo find "$root/etc/gtk-3.0" "$root/etc/gtk-4.0" -name '*.chudos-orig' -delete 2>/dev/null || true
+  sudo find "$root/etc/gtk-3.0" "$root/etc/gtk-4.0" -name '*.dopeos-orig' -delete 2>/dev/null || true
   sudo rm -f "$root/etc/gtk-3.0/gtk.css" "$root/etc/gtk-3.0/settings.ini" \
              "$root/etc/gtk-4.0/gtk.css" "$root/etc/gtk-4.0/settings.ini" 2>/dev/null || true
   if [ -f "$root/var/lib/portage/world" ]; then
@@ -126,8 +126,8 @@ echo "==> Repair host Portage profile if broken"
 # The host profile may still point at the removed pre-rebrand overlay, which
 # breaks any emerge/ebuild command on the host (including manifest regen).
 if [ -L /etc/portage/make.profile ] && [ ! -e /etc/portage/make.profile ]; then
-  if [ -d /var/db/repos/chudos/profiles/default/linux/amd64/chudos ]; then
-    sudo ln -sfn ../../var/db/repos/chudos/profiles/default/linux/amd64/chudos /etc/portage/make.profile
+  if [ -d /var/db/repos/dopeos/profiles/default/linux/amd64/dopeos ]; then
+    sudo ln -sfn ../../var/db/repos/dopeos/profiles/default/linux/amd64/dopeos /etc/portage/make.profile
     echo "fixed host /etc/portage/make.profile"
   fi
 fi
@@ -136,12 +136,12 @@ echo "==> Reinstall theme and inject fixed installer"
 # Manifest regeneration uses the host's Portage config; the host profile may be
 # broken after the rebrand. The ebuild has no SRC_URI, so the manifest is not
 # required for this --nodeps install. Regenerate only if it works.
-sudo ebuild overlay/chudos-theme/chudos-theme/chudos-theme-1.0-r53.ebuild manifest 2>/dev/null || true
-sudo env ROOT="$PWD/build/rootfs" PORTAGE_CONFIGROOT="$PWD/build/rootfs" emerge --unmerge chudos-theme/chudos-theme 2>/dev/null || true
-sudo env ROOT="$PWD/build/rootfs" PORTAGE_CONFIGROOT="$PWD/build/rootfs" emerge --oneshot --nodeps --jobs=1 --quiet-build=n chudos-theme/chudos-theme
-sudo install -Dm0755 installer/target/release/chudos-installer build/rootfs/usr/bin/chudos-installer
-sudo install -Dm0755 installer/target/release/chudos-installer build/chroot/usr/bin/chudos-installer
-sudo rm -f build/rootfs/usr/bin/chudos-installer.old build/chroot/usr/bin/chudos-installer.old
+sudo ebuild overlay/dopeos-theme/dopeos-theme/dopeos-theme-1.0-r53.ebuild manifest 2>/dev/null || true
+sudo env ROOT="$PWD/build/rootfs" PORTAGE_CONFIGROOT="$PWD/build/rootfs" emerge --unmerge dopeos-theme/dopeos-theme 2>/dev/null || true
+sudo env ROOT="$PWD/build/rootfs" PORTAGE_CONFIGROOT="$PWD/build/rootfs" emerge --oneshot --nodeps --jobs=1 --quiet-build=n dopeos-theme/dopeos-theme
+sudo install -Dm0755 installer/target/release/dopeos-installer build/rootfs/usr/bin/dopeos-installer
+sudo install -Dm0755 installer/target/release/dopeos-installer build/chroot/usr/bin/dopeos-installer
+sudo rm -f build/rootfs/usr/bin/dopeos-installer.old build/chroot/usr/bin/dopeos-installer.old
 
 echo "==> Verify no pre-rebrand branding remains"
 if sudo find build/rootfs \( -iname '*divinity*' -o -iname '*webos*' -o -iname '*sanus*' \) -print -quit 2>/dev/null | grep -q .; then
@@ -150,7 +150,7 @@ if sudo find build/rootfs \( -iname '*divinity*' -o -iname '*webos*' -o -iname '
 fi
 if sudo grep -rIl -iE 'divinityos|sanus|webos' \
       build/rootfs/etc/skel build/rootfs/etc/gtk-3.0 build/rootfs/etc/gtk-4.0 \
-      build/rootfs/etc/xdg build/rootfs/usr/share/chudos \
+      build/rootfs/etc/xdg build/rootfs/usr/share/dopeos \
       build/rootfs/usr/bin build/rootfs/usr/local/bin 2>/dev/null | grep -q .; then
   echo "legacy pre-rebrand strings remain in the image; refusing to build" >&2
   exit 1
@@ -164,8 +164,8 @@ if [ ! -d "$VENTOY_MOUNT" ]; then
   echo "Ventoy mount not found at $VENTOY_MOUNT (set VENTOY_DEV/VENTOY_MOUNT)" >&2
   exit 1
 fi
-cp -fv build/chudos-1.1-Ashen-amd64.iso "$VENTOY_MOUNT/ChudOS-1.1-amd64.iso"
+cp -fv build/dopeos-1.1-Ashen-amd64.iso "$VENTOY_MOUNT/DopeOS-1.1-amd64.iso"
 sync
-sha256sum build/chudos-1.1-Ashen-amd64.iso "$VENTOY_MOUNT/ChudOS-1.1-amd64.iso"
+sha256sum build/dopeos-1.1-Ashen-amd64.iso "$VENTOY_MOUNT/DopeOS-1.1-amd64.iso"
 
 echo "==> Done"

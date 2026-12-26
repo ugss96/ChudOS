@@ -1,0 +1,12 @@
+#!/bin/sh
+export LANG="${LANG:-C.UTF-8}"
+# DopeOS shell wrapper.
+# kitty/foot launch this; it hands over to the user's real login shell.
+# The fastfetch card is printed by each shell's rc file
+# (/etc/bash/bashrc.d, /etc/zsh/zshrc, /etc/fish/conf.d), which already
+# exports DOPEOS_FASTFETCH_SHOWN so nested shells do not duplicate it.
+
+shell="${SHELL:-/bin/bash}"
+# Never recurse if SHELL itself points at this wrapper.
+[ "$shell" = "/usr/bin/dopeos-shell" ] && shell=/bin/bash
+exec "$shell" "$@"

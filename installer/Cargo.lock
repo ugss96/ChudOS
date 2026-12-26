@@ -631,7 +631,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "chudos-installer"
+name = "dopeos-installer"
 version = "1.0.0"
 dependencies = [
  "anyhow",

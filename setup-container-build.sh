@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Quick setup script for building ChudOS in a Docker container
+# Quick setup script for building DopeOS in a Docker container
 # Run this on CachyOS (or any non-Gentoo system)
 
 set -e
 
 echo "════════════════════════════════════════════════════════════════"
-echo "  ChudOS Container Build Setup"
+echo "  DopeOS Container Build Setup"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
 
@@ -89,14 +89,14 @@ case $choice in
         echo "  ./build.sh all"
         echo ""
         echo "When done, type 'exit' to leave the container."
-        echo "The ISO will be in build/chudos-*.iso"
+        echo "The ISO will be in build/dopeos-*.iso"
         echo ""
         read -p "Press Enter to start..."
         
         docker run -it --rm \
             --privileged \
-            -v "$(pwd):/chudos" \
-            -w /chudos \
+            -v "$(pwd):/dopeos" \
+            -w /dopeos \
             -e PS1='(gentoo-build) \u@\h:\w\$ ' \
             gentoo/stage3:latest \
             /bin/bash
@@ -119,8 +119,8 @@ echo "==> Syncing Portage tree..."
 emerge-webrsync
 echo "==> Installing build tools..."
 emerge --quiet sys-fs/squashfs-tools app-cdr/xorriso
-echo "==> Starting ChudOS build (this takes 3-6 hours)..."
-cd /chudos
+echo "==> Starting DopeOS build (this takes 3-6 hours)..."
+cd /dopeos
 ./build.sh all
 echo ""
 echo "════════════════════════════════════════════════════════════════"
@@ -133,10 +133,10 @@ BUILDEOF
         
         docker run -it --rm \
             --privileged \
-            -v "$(pwd):/chudos" \
-            -w /chudos \
+            -v "$(pwd):/dopeos" \
+            -w /dopeos \
             gentoo/stage3:latest \
-            /chudos/build-in-container.sh
+            /dopeos/build-in-container.sh
         ;;
         
     3)
@@ -147,8 +147,8 @@ BUILDEOF
         
         docker run -it --rm \
             --privileged \
-            -v "$(pwd):/chudos" \
-            -w /chudos \
+            -v "$(pwd):/dopeos" \
+            -w /dopeos \
             -e PS1='(gentoo) \u@\h:\w\$ ' \
             gentoo/stage3:latest \
             /bin/bash
@@ -161,15 +161,15 @@ BUILDEOF
 esac
 
 echo ""
-if compgen -G 'build/chudos-*.iso' >/dev/null; then
+if compgen -G 'build/dopeos-*.iso' >/dev/null; then
     echo "════════════════════════════════════════════════════════════════"
     echo "  ✅ SUCCESS! ISO created:"
     echo "════════════════════════════════════════════════════════════════"
-    ls -lh build/chudos-*.iso
+    ls -lh build/dopeos-*.iso
     echo ""
     echo "Next steps:"
-    echo "  - Test it: qemu-system-x86_64 -m 4096 -enable-kvm -cdrom build/chudos-*.iso -boot d"
-    echo "  - Flash to USB: sudo dd if=build/chudos-*.iso of=/dev/sdX bs=4M status=progress"
+    echo "  - Test it: qemu-system-x86_64 -m 4096 -enable-kvm -cdrom build/dopeos-*.iso -boot d"
+    echo "  - Flash to USB: sudo dd if=build/dopeos-*.iso of=/dev/sdX bs=4M status=progress"
 else
     echo "No ISO found. Check the output above for errors."
 fi

@@ -184,7 +184,7 @@ impl InstallerGui {
 
     fn header(&self, ui: &mut Ui) {
         let app = self.app().borrow();
-        let title = format!("ChudOS Installer  ·  {}", app.step.title());
+        let title = format!("DopeOS Installer  ·  {}", app.step.title());
         ui.label(
             egui::RichText::new(title)
                 .color(theme::E_TEXT)
@@ -356,7 +356,7 @@ impl InstallerGui {
         ui.add_space(8.0);
         ui.label(
             egui::RichText::new(
-                "This will erase the disk you choose and install ChudOS on it.",
+                "This will erase the disk you choose and install DopeOS on it.",
             )
             .color(theme::E_WARN),
         );
@@ -731,8 +731,13 @@ impl InstallerGui {
         ));
 
         let row_h = 34.0;
+        let list_rect = Rect::from_min_size(ui.cursor().min, egui::Vec2::new(w, row_h * lines.len() as f32));
         for (i, (k, v)) in lines.iter().enumerate() {
-            let rect = Rect::from_min_size(ui.cursor().min, egui::Vec2::new(w, row_h));
+            let rect = Rect::from_min_size(
+                list_rect.min + egui::Vec2::new(0.0, i as f32 * row_h),
+                egui::Vec2::new(w, row_h),
+            );
+            ui.allocate_rect(rect, Sense::hover());
             ui.painter().rect_filled(
                 rect,
                 0.0,
@@ -919,7 +924,7 @@ impl InstallerGui {
             );
             ui.add_space(8.0);
             ui.label(
-                egui::RichText::new("Reboot, remove the installation medium, and enjoy ChudOS.")
+                egui::RichText::new("Reboot, remove the installation medium, and enjoy DopeOS.")
                     .color(theme::E_TEXT),
             );
         } else {
@@ -938,7 +943,7 @@ impl InstallerGui {
                 );
             }
             ui.label(
-                egui::RichText::new("The log was written to /var/log/chudos-install.log.")
+                egui::RichText::new("The log was written to /var/log/dopeos-install.log.")
                     .color(theme::E_TEXT_DIM),
             );
         }
@@ -961,13 +966,13 @@ pub fn run_gui(app: App) -> anyhow::Result<App> {
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("ChudOS Installer")
+            .with_title("DopeOS Installer")
             .with_fullscreen(true),
         ..Default::default()
     };
 
     let creator: eframe::AppCreator = Box::new(move |_cc| Ok(Box::new(gui)));
-    eframe::run_native("ChudOS Installer", options, creator)
+    eframe::run_native("DopeOS Installer", options, creator)
         .map_err(|e| anyhow::anyhow!("GUI failed to start: {e}"))?;
 
     let app = Rc::try_unwrap(app_rc)

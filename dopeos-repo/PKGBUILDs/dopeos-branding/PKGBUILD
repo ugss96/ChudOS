@@ -1,0 +1,27 @@
+# Maintainer: DopeOS <packages@dopeos.dev>
+pkgname=dopeos-branding
+pkgver=1.1
+pkgrel=1
+pkgdesc='DopeOS identity: os-release, lsb-release, logo and wallpaper'
+arch=('any')
+url='https://github.com/ugss96/DopeOS'
+license=('MIT')
+provides=('dopeos-os-release')
+replaces=('artix-release' 'archlinux-release')
+conflicts=('artix-release' 'archlinux-release')
+
+package() {
+	local root="${DOPEOS_SRC_ROOT:-$(cd "${startdir}/../../.." && pwd)}"
+	local b="${root}/branding"
+	install -Dm644 "${b}/os-release" "${pkgdir}/usr/lib/os-release"
+	ln -sfn ../usr/lib/os-release "${pkgdir}/etc/os-release"
+	install -Dm644 "${b}/lsb-release" "${pkgdir}/etc/lsb-release"
+	install -Dm644 "${b}/issue" "${pkgdir}/etc/issue"
+	install -Dm644 "${b}/logo.svg" "${pkgdir}/usr/share/dopeos/logo.svg"
+	install -Dm644 "${b}/dopeos-logo.png" "${pkgdir}/usr/share/dopeos/dopeos-logo.png"
+	install -Dm644 "${b}/dopeos-logo-512.png" "${pkgdir}/usr/share/dopeos/dopeos-logo-512.png"
+	install -Dm644 "${b}/dopeos-login.png" "${pkgdir}/usr/share/dopeos/dopeos-login.png"
+	install -Dm644 "${b}/dopeos-logo.png" "${pkgdir}/usr/share/pixmaps/dopeos-logo.png"
+	install -Dm644 "${b}/wallpaper.png" "${pkgdir}/usr/share/dopeos/wallpaper/dopeos-wallpaper.png"
+	install -Dm644 "${b}/wallpaper.png" "${pkgdir}/usr/share/dopeos/wallpaper/dopeos-wallpaper-dark.png"
+}

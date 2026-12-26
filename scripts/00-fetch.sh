@@ -2,11 +2,11 @@
 # Stage 00 — fetch everything the build needs: stage3, portage snapshot,
 # kernel patchset, and the Gentoo binhost index (optional).
 set -Eeuo pipefail
-CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export CHUDOS_ROOT
-source "${CHUDOS_ROOT}/scripts/lib/common.sh"
+DOPEOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+export DOPEOS_ROOT
+source "${DOPEOS_ROOT}/scripts/lib/common.sh"
 
-step "fetch: ChudOS ${CHUDOS_VERSION_FULL} (${CHUDOS_ARCH}/${CHUDOS_STAGE3_VARIANT})"
+step "fetch: DopeOS ${DOPEOS_VERSION_FULL} (${DOPEOS_ARCH}/${DOPEOS_STAGE3_VARIANT})"
 require_cmd curl tar sha256sum
 mkdir -p "${DL_DIR}"
 
@@ -44,13 +44,13 @@ else
 fi
 
 # ------------------------------------------------------- kernel patchset -----
-step "fetch: kernel patchset (series ${CHUDOS_KERNEL_SERIES})"
-bash "${CHUDOS_ROOT}/kernel/fetch-patches.sh" --out "${CACHE_DIR}/kernel-patches"
+step "fetch: kernel patchset (series ${DOPEOS_KERNEL_SERIES})"
+bash "${DOPEOS_ROOT}/kernel/fetch-patches.sh" --out "${CACHE_DIR}/kernel-patches"
 
 # --------------------------------------------------- third-party overlays ----
 step "fetch: third-party ebuild overlays"
 if have git; then
-	for entry in "${CHUDOS_OVERLAYS[@]}"; do
+	for entry in "${DOPEOS_OVERLAYS[@]}"; do
 		clone_overlay "${entry%%|*}" "${CACHE_DIR}/repos/${entry%%|*}"
 	done
 else
@@ -60,7 +60,7 @@ fi
 # ------------------------------------------------------ installer vendor -----
 step "fetch: vendoring the installer crate"
 if have cargo; then
-	bash "${CHUDOS_ROOT}/installer/vendor.sh" || die "cargo vendor failed"
+	bash "${DOPEOS_ROOT}/installer/vendor.sh" || die "cargo vendor failed"
 else
 	warn "cargo not found — the installer cannot be built offline"
 	warn "install dev-lang/rust (or rust-bin) and re-run ./build.sh fetch"

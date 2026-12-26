@@ -1,4 +1,4 @@
-# ChudOS global per-package USE tuning.
+# DopeOS global per-package USE tuning.
 
 # --- init / session ---------------------------------------------------------
 sys-auth/elogind pam policykit -acl

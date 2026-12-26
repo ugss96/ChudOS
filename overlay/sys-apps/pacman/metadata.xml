@@ -9,8 +9,8 @@
     <bugtracker>https://bugs.archlinux.org/</bugtracker>
   </upstream>
   <description>
-    pacman is the package manager used to install applications on a ChudOS
-    system. It is packaged locally by ChudOS in the ::chudos overlay; applications
+    pacman is the package manager used to install applications on a DopeOS
+    system. It is packaged locally by DopeOS in the ::dopeos overlay; applications
     are installed with pacman -S from the Arch repositories configured in
     /etc/pacman.conf, not through an ::arch ebuild repository.
   </description>

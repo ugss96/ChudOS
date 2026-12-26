@@ -1,0 +1,58 @@
+# Maintainer: DopeOS <packages@dopeos.dev>
+pkgname=dopeos-rice
+pkgver=1.1
+pkgrel=1
+pkgdesc='DopeOS desktop: Quickshell/Hyprland rice, SDDM lock theme, wallpapers and helpers'
+arch=('any')
+url='https://github.com/ugss96/DopeOS'
+license=('MIT')
+depends=('dopeos-branding' 'hyprland' 'quickshell' 'fuzzel' 'thunar' 'kitty' 'foot' 'noto-fonts-cjk')
+optdepends=('wofi: fallback launcher' 'grim: screenshots' 'slurp: screenshot selection' 'swappy: screenshot editor' 'brightnessctl: brightness control' 'playerctl: media controls' 'pamixer: volume control')
+
+package() {
+	local root="${DOPEOS_SRC_ROOT:-$(cd "${startdir}/../../.." && pwd)}"
+	local f="${root}/overlay/dopeos-theme/dopeos-theme/files"
+	[[ -d "${f}" ]] || { echo "missing theme files at ${f}" >&2; return 1; }
+
+	install -d "${pkgdir}/usr/share/dopeos/rice" \
+	          "${pkgdir}/usr/share/dopeos/colourways" \
+	          "${pkgdir}/usr/share/sddm/themes/dopeos-lock" \
+	          "${pkgdir}/usr/bin" \
+	          "${pkgdir}/etc/sddm.conf.d" \
+	          "${pkgdir}/etc/profile.d" \
+	          "${pkgdir}/etc/xdg/autostart" \
+	          "${pkgdir}/etc/xdg-desktop-portal" \
+	          "${pkgdir}/usr/share/wayland-sessions" \
+	          "${pkgdir}/usr/share/applications"
+
+	cp -a "${f}/rice/." "${pkgdir}/usr/share/dopeos/rice/"
+	cp -a "${f}/colourways/." "${pkgdir}/usr/share/dopeos/colourways/" 2>/dev/null || true
+	cp -a "${f}/dotfiles" "${pkgdir}/usr/share/dopeos/dotfiles" 2>/dev/null || true
+	cp -a "${f}/sddm/dopeos-lock/." "${pkgdir}/usr/share/sddm/themes/dopeos-lock/"
+
+	install -Dm644 "${f}/system/sddm-dopeos.conf" "${pkgdir}/etc/sddm.conf.d/10-dopeos.conf"
+	install -Dm644 "${f}/system/sddm-dopeos-lock.conf" "${pkgdir}/etc/sddm.conf.d/30-dopeos-lock.conf"
+
+	local helper
+	for helper in dopeos-rice dopeos-session dopeos-portals dopeos-autostart dopeos-dotfiles \
+	              dopeos-wallpaper dopeos-accent dopeos-shot dopeos-gaming dopeos-shell \
+	              dopeos-fastfetch dopeos-update dopeos-settings dopeos-menu dopeos-actions \
+	              dopeos-bar-switch dopeos-bar-settings dopeos-cheatsheet dopeos-chafa-logo \
+	              dopeos-music dopeos-mpris dopeos-workspace-scroll dopeos-refresh \
+	              dopeos-discord-theme dopeos-spotify-transparency dopeos-stats dopeos-update-indicator; do
+		[[ -f "${f}/system/${helper}" ]] && install -m 0755 "${f}/system/${helper}" "${pkgdir}/usr/bin/${helper}"
+	done
+
+	install -m 0644 "${f}/system/dopeos.desktop" "${pkgdir}/usr/share/wayland-sessions/dopeos.desktop"
+	[[ -f "${f}/system/dopeos-gamescope.desktop" ]] && install -m 0644 "${f}/system/dopeos-gamescope.desktop" "${pkgdir}/usr/share/wayland-sessions/dopeos-gamescope.desktop"
+	[[ -f "${f}/system/dopeos-settings.desktop" ]] && install -m 0644 "${f}/system/dopeos-settings.desktop" "${pkgdir}/usr/share/applications/dopeos-settings.desktop"
+
+	install -m 0644 "${f}/system/profile.d-dopeos.sh" "${pkgdir}/etc/profile.d/dopeos.sh"
+	[[ -f "${f}/system/dopeos-rice-autostart.desktop" ]] && install -m 0644 "${f}/system/dopeos-rice-autostart.desktop" "${pkgdir}/etc/xdg/autostart/dopeos-rice.desktop"
+	[[ -f "${f}/system/dopeos-plasma-setup.desktop" ]] && install -m 0644 "${f}/system/dopeos-plasma-setup.desktop" "${pkgdir}/etc/xdg/autostart/dopeos-plasma-setup.desktop"
+
+	cat > "${pkgdir}/etc/xdg-desktop-portal/portals.conf" <<'EOF'
+[preferred]
+default=hyprland;gtk
+EOF
+}

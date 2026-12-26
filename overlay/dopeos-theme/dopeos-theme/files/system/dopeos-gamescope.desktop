@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=DopeOS Gamescope
+Comment=A console-style gamescope session with Steam, like a handheld
+Exec=/usr/bin/dopeos-session --gamescope
+TryExec=/usr/bin/dopeos-gaming
+Type=Application
+DesktopNames=gamescope

@@ -52,7 +52,7 @@ impl Filesystem {
     }
 }
 
-/// The ChudOS look. The monochrome rice is the only appearance: the installer
+/// The DopeOS look. The monochrome rice is the only appearance: the installer
 /// no longer exposes an appearance page, and every install applies this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -126,9 +126,9 @@ impl SwapChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Profile {
-    /// Hyprland, SDDM, the full ChudOS rice, the gaming stack.
+    /// Hyprland, SDDM, the full DopeOS rice, the gaming stack.
     Full,
-    /// KDE Plasma instead of the ChudOS rice: SDDM, same gaming stack.
+    /// KDE Plasma instead of the DopeOS rice: SDDM, same gaming stack.
     Plasma,
     /// No graphical session: a TTY login and the base system.
     Minimal,
@@ -139,7 +139,7 @@ impl Profile {
 
     pub fn label(self) -> &'static str {
         match self {
-            Profile::Full => "ChudOS — Hyprland + gaming",
+            Profile::Full => "DopeOS — Hyprland + gaming",
             Profile::Plasma => "KDE Plasma + gaming",
             Profile::Minimal => "Minimal — TTY only",
         }
@@ -148,7 +148,7 @@ impl Profile {
     pub fn note(self) -> &'static str {
         match self {
             Profile::Full => {
-                "Hyprland desktop, SDDM login, the ChudOS rice and dotfiles, gaming tools; Steam as a Flatpak fallback, not a native install."
+                "Hyprland desktop, SDDM login, the DopeOS rice and dotfiles, gaming tools; Steam as a Flatpak fallback, not a native install."
             }
             Profile::Plasma => {
                 "KDE Plasma (Wayland) desktop, SDDM login, gaming tools; Steam as a Flatpak fallback, not a native install."
@@ -164,7 +164,7 @@ impl Profile {
         !matches!(self, Profile::Minimal)
     }
 
-    /// Whether this profile uses the ChudOS rice/dotfiles.
+    /// Whether this profile uses the DopeOS rice/dotfiles.
     pub fn uses_rice(self) -> bool {
         matches!(self, Profile::Full)
     }
@@ -172,7 +172,7 @@ impl Profile {
     /// The SDDM session .desktop name for this profile.
     pub fn session(self) -> &'static str {
         match self {
-            Profile::Full => "chudos.desktop",
+            Profile::Full => "dopeos.desktop",
             Profile::Plasma => "plasma.desktop",
             Profile::Minimal => "",
         }
@@ -261,7 +261,7 @@ impl Default for InstallConfig {
             esp_size_mib: 512,
             swap_size_mib: 4096,
 
-            hostname: "chudos".into(),
+            hostname: "dopeos".into(),
             username: String::new(),
             full_name: String::new(),
             user_password: String::new(),
@@ -313,22 +313,20 @@ impl InstallConfig {
         }
         if self.user_password.is_empty() {
             errs.push("user password is empty".into());
-        } else if self.user_password.len() < 8 {
-            // pam_pwquality in the target rejects short passwords with a
-            // confusing "Weak password: too short." message mid-install.
-            // Catch it here, before anything is written.
-            errs.push("user password must be at least 8 characters".into());
+        } else if self.user_password.len() < 4 {
+            // Catch short passwords here before anything is written.
+            errs.push("user password must be at least 4 characters".into());
         } else if self.user_password == self.username {
             errs.push("user password must not be the same as the username".into());
         }
-        if !self.root_password.is_empty() && self.root_password.len() < 8 {
-            errs.push("root password must be at least 8 characters".into());
+        if !self.root_password.is_empty() && self.root_password.len() < 4 {
+            errs.push("root password must be at least 4 characters".into());
         }
         if self.user_password != self.root_password && self.root_password.is_empty() {
             // Not an error, but worth saying out loud on the summary page.
         }
-        if self.encryption == Encryption::Luks && self.luks_passphrase.len() < 8 {
-            errs.push("LUKS passphrase must be at least 8 characters".into());
+        if self.encryption == Encryption::Luks && self.luks_passphrase.len() < 4 {
+            errs.push("LUKS passphrase must be at least 4 characters".into());
         }
         if self.filesystem == Filesystem::Xfs && self.swap == SwapChoice::Partition {
             // Perfectly legal; listed so nobody is surprised.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Shared shell library for the ChudOS build pipeline.
+# Shared shell library for the DopeOS build pipeline.
 # Sourced by build.sh and by every scripts/NN-*.sh stage.
 
 # ---------------------------------------------------------------- guards -----
-[[ -n "${CHUDOS_COMMON_SOURCED:-}" ]] && return 0
-CHUDOS_COMMON_SOURCED=1
+[[ -n "${DOPEOS_COMMON_SOURCED:-}" ]] && return 0
+DOPEOS_COMMON_SOURCED=1
 
 # ---------------------------------------------------------------- output -----
 if [[ -t 1 ]]; then
@@ -21,41 +21,40 @@ info()  { printf '%s  ->%s %s\n' "${C_CYN}" "${C_RESET}" "$*" >&2; }
 ok()    { printf '%s  ok%s %s\n' "${C_GRN}" "${C_RESET}" "$*" >&2; }
 warn()  { printf '%swarn%s %s\n' "${C_YEL}" "${C_RESET}" "$*" >&2; }
 die()   { printf '%sfail%s %s\n' "${C_RED}" "${C_RESET}" "$*" >&2; exit 1; }
-debug() { [[ -n "${CHUDOS_DEBUG:-}" ]] && printf '%sdebug%s %s\n' "${C_DIM}" "${C_RESET}" "$*" >&2 || true; }
+debug() { [[ -n "${DOPEOS_DEBUG:-}" ]] && printf '%sdebug%s %s\n' "${C_DIM}" "${C_RESET}" "$*" >&2 || true; }
 
 # --------------------------------------------------------------- branding ----
 load_branding() {
 	# shellcheck source=/dev/null
-	source "${CHUDOS_ROOT}/branding/version"
+	source "${DOPEOS_ROOT}/branding/version"
 }
 
 # --------------------------------------------------------------- defaults ----
 load_branding
-: "${CHUDOS_ARCH:=amd64}"
-: "${CHUDOS_STAGE3_VARIANT:=openrc}"
-: "${CHUDOS_JOBS:=$(nproc 2>/dev/null || echo 4)}"
-: "${CHUDOS_BUILD_DIR:=${CHUDOS_ROOT}/build}"
-: "${CHUDOS_MIRROR:=https://distfiles.gentoo.org}"
-: "${CHUDOS_PORTAGE_MIRROR:=https://distfiles.gentoo.org}"
-: "${CHUDOS_LOG_LEVEL:=info}"
+: "${DOPEOS_ARCH:=x86_64}"
+: "${DOPEOS_INIT:=openrc}"
+: "${DOPEOS_JOBS:=$(nproc 2>/dev/null || echo 4)}"
+: "${DOPEOS_BUILD_DIR:=${DOPEOS_ROOT}/build}"
+: "${DOPEOS_MIRROR:=https://mirror1.artixlinux.org/repos}"
+: "${DOPEOS_LOG_LEVEL:=info}"
+# Lightweight gaming-tuned kernel package (Artix/Arch). Override if desired.
+: "${DOPEOS_KERNEL_PKG:=linux-zen}"
 
-export CHUDOS_ARCH CHUDOS_JOBS CHUDOS_BUILD_DIR CHUDOS_STAGE3_VARIANT
+export DOPEOS_ARCH DOPEOS_JOBS DOPEOS_BUILD_DIR DOPEOS_INIT DOPEOS_KERNEL_PKG
 
-BUILD_DIR="${CHUDOS_BUILD_DIR}"
+BUILD_DIR="${DOPEOS_BUILD_DIR}"
 CHROOT="${BUILD_DIR}/chroot"
 DL_DIR="${BUILD_DIR}/downloads"
 CACHE_DIR="${BUILD_DIR}/cache"
 ROOTFS_DIR="${BUILD_DIR}/rootfs"
 ISO_STAGING="${BUILD_DIR}/iso-staging"
-ISO_OUT="${BUILD_DIR}/${CHUDOS_ID:-chudos}-${CHUDOS_VERSION_FULL}-${CHUDOS_ARCH}.iso"
+ISO_OUT="${BUILD_DIR}/${DOPEOS_ID:-dopeos}-${DOPEOS_VERSION_FULL}-${DOPEOS_ARCH}.iso"
 
-# Map our arch names onto Gentoo's stage3 naming.
-case "${CHUDOS_ARCH}" in
-	amd64) STAGE3_ARCH="amd64" ;;
-	arm64) STAGE3_ARCH="arm64" ;;
-	*)     die "unsupported CHUDOS_ARCH: ${CHUDOS_ARCH} (want amd64 or arm64)" ;;
+case "${DOPEOS_ARCH}" in
+	x86_64|amd64) DOPEOS_ARCH="x86_64" ;;
+	aarch64|arm64) DOPEOS_ARCH="aarch64" ;;
+	*) die "unsupported DOPEOS_ARCH: ${DOPEOS_ARCH} (want x86_64 or aarch64)" ;;
 esac
-STAGE3_FLAVOR="${CHUDOS_STAGE3_VARIANT}"
 
 # --------------------------------------------------------------- helpers -----
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -64,9 +63,9 @@ require_root() {
 	[[ ${EUID} -eq 0 ]] || die "this stage needs root (try: sudo ./build.sh ...)"
 }
 
-require_gentoo() {
-	[[ -f /etc/gentoo-release || -n "${CHUDOS_FORCE:-}" ]] && return 0
-	die "ChudOS builds on Gentoo. Set CHUDOS_FORCE=1 to override (unsupported)."
+require_artix_host() {
+	[[ -f /etc/artix-release || -f /etc/arch-release || -n "${DOPEOS_FORCE:-}" ]] && return 0
+	die "DopeOS builds on Artix/Arch. Set DOPEOS_FORCE=1 to override (unsupported)."
 }
 
 require_cmd() {
@@ -77,10 +76,22 @@ require_cmd() {
 check_host_tools() {
 	local missing=()
 	local t
-	for t in curl tar xz zstd gzip sha256sum; do have "$t" || missing+=("$t"); done
+	for t in curl tar zstd sha256sum mksquashfs xorriso grub-mkrescue grub-mkstandalone; do have "$t" || missing+=("$t"); done
 	if ((${#missing[@]})); then
 		warn "missing optional host tools: ${missing[*]}"
 	fi
+}
+
+pacstrap_cmd() {
+	if have basestrap; then echo basestrap
+	elif have pacstrap; then echo pacstrap
+	else die "missing basestrap/pacstrap (install artools-base or arch-install-scripts)"; fi
+}
+
+chroot_cmd_bin() {
+	if have artix-chroot; then echo artix-chroot
+	elif have arch-chroot; then echo arch-chroot
+	else echo chroot; fi
 }
 
 # Run a command, echoing it first when debugging.
@@ -93,12 +104,18 @@ run() {
 chroot_run() {
 	[[ -d "${CHROOT}/etc" ]] || die "chroot not bootstrapped (${CHROOT})"
 	debug "+ chroot ${CHROOT} $*"
-	env -i \
-		HOME=/root \
-		TERM="${TERM:-dumb}" \
-		PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-		LANG=C.UTF-8 \
-		chroot "${CHROOT}" "$@"
+	local cc
+	cc="$(chroot_cmd_bin)"
+	if [[ "$cc" == "chroot" ]]; then
+		env -i \
+			HOME=/root \
+			TERM="${TERM:-dumb}" \
+			PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+			LANG=C.UTF-8 \
+			chroot "${CHROOT}" "$@"
+	else
+		"$cc" "${CHROOT}" "$@"
+	fi
 }
 
 # chroot_run with a shell snippet.
@@ -108,10 +125,19 @@ chroot_sh() {
 
 # ------------------------------------------------------- chroot mounting -----
 CHROOT_MOUNTS=()
+CHROOT_SELF_MOUNT="${CHROOT_SELF_MOUNT:-0}"
 
 mount_chroot() {
+	# pacman/libalpm expects filesystem roots to be mountpoints in some setups.
+	if ! mountpoint -q "${CHROOT}"; then
+		mkdir -p "${CHROOT}"
+		mount --bind "${CHROOT}" "${CHROOT}" 2>/dev/null || true
+		if mountpoint -q "${CHROOT}"; then
+			CHROOT_SELF_MOUNT=1
+		fi
+	fi
 	local m
-	for m in proc sys dev dev/pts dev/shm; do
+	for m in proc sys dev dev/pts; do
 		if ! mountpoint -q "${CHROOT}/${m}"; then
 			mkdir -p "${CHROOT}/${m}"
 			mount --rbind "/${m}" "${CHROOT}/${m}" 2>/dev/null \
@@ -119,27 +145,46 @@ mount_chroot() {
 			CHROOT_MOUNTS+=("${CHROOT}/${m}")
 		fi
 	done
+	if [[ -e /dev/shm ]]; then
+		mkdir -p "${CHROOT}/dev/shm"
+		if ! mountpoint -q "${CHROOT}/dev/shm"; then
+			mount --bind /dev/shm "${CHROOT}/dev/shm" 2>/dev/null || true
+			mountpoint -q "${CHROOT}/dev/shm" && CHROOT_MOUNTS+=("${CHROOT}/dev/shm")
+		fi
+	fi
 	# keep the build chroot's DNS working
 	if [[ -f /etc/resolv.conf ]]; then
 		mkdir -p "${CHROOT}/etc"
 		cp -fL /etc/resolv.conf "${CHROOT}/etc/resolv.conf" 2>/dev/null || true
 	fi
-	# portage needs a writable /tmp with exec
-	if [[ -d "${CHROOT}/tmp" ]]; then
-		mountpoint -q "${CHROOT}/tmp" || mount -t tmpfs -o mode=1777,size=8G tmpfs "${CHROOT}/tmp" || true
+	# tmpfs for builds
+	if [[ -d "${CHROOT}" ]]; then
+		mkdir -p "${CHROOT}/tmp"
+		if ! mountpoint -q "${CHROOT}/tmp"; then
+			mount -t tmpfs -o mode=1777,size=8G tmpfs "${CHROOT}/tmp" 2>/dev/null || true
+		fi
 	fi
-	debug "mounted chroot filesystems: ${CHROOT_MOUNTS[*]:-none}"
+	# pacman cache dir must exist and be a mountpoint (libalpm mountpoint check)
+	mkdir -p "${CHROOT}/var/cache/pacman/pkg" "${CHROOT}/var/lib/pacman"
+	if ! mountpoint -q "${CHROOT}/var/cache/pacman/pkg"; then
+		mount --bind "${CHROOT}/var/cache/pacman/pkg" "${CHROOT}/var/cache/pacman/pkg" 2>/dev/null || true
+		mountpoint -q "${CHROOT}/var/cache/pacman/pkg" && CHROOT_MOUNTS+=("${CHROOT}/var/cache/pacman/pkg")
+	fi
+	debug "mounted chroot filesystems"
 }
 
 umount_chroot() {
 	local m
-	# reverse order, best effort
+	umount -R "${CHROOT}/tmp" 2>/dev/null || umount -l "${CHROOT}/tmp" 2>/dev/null || true
 	for ((i = ${#CHROOT_MOUNTS[@]} - 1; i >= 0; i--)); do
 		m="${CHROOT_MOUNTS[i]}"
 		umount -R "$m" 2>/dev/null || umount -l "$m" 2>/dev/null || true
 	done
-	umount -R "${CHROOT}/tmp" 2>/dev/null || true
 	CHROOT_MOUNTS=()
+	if [[ "${CHROOT_SELF_MOUNT}" == "1" ]]; then
+		umount "${CHROOT}" 2>/dev/null || umount -l "${CHROOT}" 2>/dev/null || true
+		CHROOT_SELF_MOUNT=0
+	fi
 	debug "unmounted chroot filesystems"
 }
 
@@ -148,7 +193,6 @@ trap_umount() {
 }
 
 # ------------------------------------------------------------- downloads -----
-# fetch <url> <dest>  — resume-capable, hash-checked by the caller.
 fetch() {
 	local url="$1" dest="$2"
 	mkdir -p "$(dirname -- "${dest}")"
@@ -157,112 +201,16 @@ fetch() {
 		return 0
 	fi
 	info "downloading $(basename -- "${dest}")"
-	curl --fail --location --retry 3 --retry-delay 2 \
-		--continue-at - --output "${dest}.part" "${url}" \
+	curl -fL --retry 5 --retry-delay 2 -C - -o "${dest}.part" "${url}" \
 		|| die "download failed: ${url}"
 	mv -f "${dest}.part" "${dest}"
+	ok "fetched $(basename -- "${dest}")"
 }
 
-# ------------------------------------------------------------- overlays ------
-# Third-party ebuild repositories ChudOS builds against. ::gentoo and our own
-# ::chudos overlay are handled separately.
-# Format: name|clone-url
-# Priority order (higher wins) is chudos > gentoo > these.
-# removed because its upstream URL is currently inaccessible; ChudOS ships
-# sys-apps/pacman in its own overlay instead.
-CHUDOS_OVERLAYS=(
-	"guru|https://github.com/gentoo-mirror/guru.git"
-	"hyproverlay|https://codeberg.org/hyproverlay/hyproverlay.git"
-	"steam-overlay|https://github.com/anyc/steam-overlay.git"
-)
-
-# overlay_url <name> — print the clone URL for a known overlay.
-overlay_url() {
-	local want="$1" entry
-	for entry in "${CHUDOS_OVERLAYS[@]}"; do
-		if [[ "${entry%%|*}" == "${want}" ]]; then
-			printf '%s\n' "${entry#*|}"
-			return 0
-		fi
-	done
-	return 1
-}
-
-# clone_overlay <name> <dest> — shallow-clone (or reuse) a third-party overlay.
-clone_overlay() {
-	local name="$1" dest="$2" url
-	url="$(overlay_url "${name}")" || die "unknown overlay: ${name}"
-	if [[ -d "${dest}/.git" ]]; then
-		debug "overlay cached: ${dest}"
-		return 0
-	fi
-	have git || die "git is required to fetch the ${name} overlay"
-	mkdir -p "$(dirname -- "${dest}")"
-	rm -rf "${dest}"
-	info "cloning overlay ${name} (${url})"
-	git clone --depth=1 --quiet "${url}" "${dest}" \
-		|| die "failed to clone ${name} from ${url}"
-}
-
-# fetch_latest_stage3 — resolves the newest stage3 tarball for our arch/flavor
-# and writes its URL to stdout.
-resolve_stage3_url() {
-	local latest="${CHUDOS_MIRROR}/releases/${STAGE3_ARCH}/autobuilds/latest-stage3-${STAGE3_ARCH}-${STAGE3_FLAVOR}.txt"
-	local line
-	# The latest file is PGP-signed, so skip headers/signatures and extract the
-	# actual stage3 tarball path.
-	line="$(curl --fail --silent --show-error --location "${latest}" \
-		| grep -oE '^[0-9TZ]+/stage3-[^[:space:]]+\.tar\.(xz|zst|bz2|gz)' | head -n1)"
-	[[ -n "${line}" ]] || die "could not resolve stage3 from ${latest}"
-	printf '%s/releases/%s/autobuilds/%s\n' "${CHUDOS_MIRROR}" "${STAGE3_ARCH}" "${line}"
-}
-
-# resolve_portage_url — newest portage snapshot URL.
-# Gentoo retired snapshots.gentoo.org; snapshots now live under
-# distfiles.gentoo.org/snapshots/. Try the modern layout first, then the old
-# /latest/ one so custom mirrors on either layout keep working.
-resolve_portage_url() {
-	local base="${CHUDOS_PORTAGE_MIRROR}" dir listing file
-	for dir in "${base}/snapshots/" "${base}/latest/" "${base}/"; do
-		listing="$(curl --fail --silent --show-error --location --max-time 60 "${dir}" 2>/dev/null)" || continue
-		file="$(printf '%s\n' "${listing}" \
-			| grep -oE 'portage-[0-9]{8}\.tar\.(xz|zst|bz2|gz)' \
-			| sort -u | tail -n1)" || file=""
-		[[ -n "${file}" ]] || continue
-		printf '%s\n' "${dir}${file}"
-		return 0
-	done
-	return 1
-}
-
-# ------------------------------------------------------------ iso helpers ----
-mksquashfs_root() {
-	local src="$1" out="$2" label="${3:-chudos}"
-	require_cmd mksquashfs
-	# Prefer zstd: it decompresses fastest on the live medium. Some hosts
-	# build squashfs-tools without the zstd USE flag, so fall back to xz
-	# instead of failing the whole ISO after a 20-minute rootfs build.
-	local comp=(-comp zstd -Xcompression-level 19)
-	if ! mksquashfs -help-section compression 2>&1 | grep -qw zstd; then
-		warn "mksquashfs has no zstd support; compressing with xz"
-		comp=(-comp xz -Xbcj x86)
-	fi
-	info "squashfs: $(du -sh "${src}" | cut -f1) -> ${out}"
-	mksquashfs "${src}" "${out}" \
-		-noappend "${comp[@]}" \
-		-b 1M -no-progress -wildcards \
-		-e 'var/cache/*' 'var/tmp/*' 'tmp/*' 'usr/src/*' 'proc/*' 'sys/*' 'dev/*'
-}
-
-sha256_of() { sha256sum "$1" | awk '{print $1}'; }
-
-# --------------------------------------------------------------- checks ------
-assert_stage_order() {
-	local stage="$1"
-	case "${stage}" in
-		bootstrap) ;;
-		kernel)  [[ -d "${CHROOT}/etc" ]] || die "run ./build.sh bootstrap first" ;;
-		rootfs)  [[ -d "${CHROOT}/etc" ]] || die "run ./build.sh bootstrap first" ;;
-		iso)     [[ -d "${ROOTFS_DIR}/etc" ]] || die "run ./build.sh rootfs first" ;;
-	esac
+sha256_verify() {
+	local file="$1" want="$2"
+	local got
+	got="$(sha256sum -- "${file}" | awk '{print $1}')"
+	[[ "${got}" == "${want}" ]] || die "sha256 mismatch for ${file} (want ${want}, got ${got})"
+	ok "sha256 ok $(basename -- "${file}")"
 }

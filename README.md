@@ -1,185 +1,94 @@
 <p align="center">
-  <img src="branding/github-social-preview.png" alt="ChudOS" width="100%" />
+  <img src="branding/github-social-preview.png" alt="DopeOS" width="100%" />
 </p>
 
-# ChudOS
+# DopeOS
 
-A lightweight, source-built gaming operating system based on **Gentoo** (OpenRC), with its own kernel, installer, and Deep Black desktop experience for **Hyprland** and **regular Plasma**.
+**Dopamine, not bloat.** A lightweight, gaming-tuned Linux distribution on
+**Artix Linux / OpenRC**, with its own signed pacman repository, Quickshell +
+Hyprland desktop, Calamares installer, native Steam, and a leaf identity all
+the way down to the kernel.
 
 | | |
 |---|---|
 | **Version** | 1.1 (Ashen) |
-| **Base** | Gentoo (OpenRC + elogind, ChudOS overlay/profile) |
-| **Kernel** | `sys-kernel/chudos-kernel` — 6.12.119 LTS + gaming-oriented tuning, `-chudos` localversion |
-| **Init** | OpenRC (default) |
-| **Desktops** | Hyprland with the monochrome rice (default); regular Plasma (Wayland) is an opt-in profile |
-| **Installer** | `chudos-installer` — custom Rust TUI/GUI wizard with session profiles and feature/app customization |
-| **Filesystem** | btrfs (default, subvolumes), ext4, xfs; LUKS2 option |
-| **Bootloader** | GRUB2 (BIOS + UEFI) |
-| **Arch** | amd64 (64-bit image, `ABI_X86="64"`) |
-| **ISO** | `chudos-1.1-Ashen-amd64.iso` |
+| **Base** | Artix Linux (OpenRC) + Arch `[extra]` / `[multilib]` binary packages |
+| **Package manager** | `pacman` — Artix/Arch repos + DopeOS's own signed `[dopeos]` repo |
+| **Init** | OpenRC (no systemd) |
+| **Desktop** | Quickshell + Hyprland (only shell; no Waybar fallback) |
+| **Installer** | Calamares with DopeOS branding and native `steam` app selection |
+| **Gaming** | Native Steam (multilib, no Flatpak), gamemode, MangoHud, gamescope, Mesa/Vulkan, optional NVIDIA |
+| **Kernel** | `linux-zen` (with `linux-dopeos` / `-dopeos` localversion in progress) |
+| **Signature** | Green DopeOS leaf — vector `logo.svg`, 7-frame `.ico`, wallpapers, leaf ASCII in fastfetch / `/etc/issue` |
+| **Arch** | `x86_64` |
+| **ISO** | `dopeos-1.1-Ashen-x86_64.iso` |
 
-**`v1.1` is a fresh ChudOS ISO.** It carries the full ChudOS rebrand (renamed repo, binaries, configs, installer, and assets), the pentagram fastfetch logo, lightweight quick actions/cheatsheet menus, and compatibility fallbacks for mixed installs. Existing systems can pull source changes with `sudo chudos-update` after switching to the ChudOS repo.
+## Why Artix + our own repo?
+Binary packages mean a fast install and no compilation on the target machine,
+while OpenRC keeps the base lean. Independence comes from owning the parts users
+actually see and update:
 
-ChudOS aims for a fast, gaming-focused desktop with one consistent greyscale look — floating rounded top-bar capsules, near-opaque panels and rounded windows — prebuilt desktop/gaming essentials, and a simple update flow on top of Gentoo/Portage.
+- `[dopeos]` — our own **GPG-signed** pacman repo (`dopeos-repo/`), with
+  `dopeos-keyring`, `dopeos-branding`, `dopeos-rice`, `dopeos-calamares`,
+  `dopeos-meta`, and `linux-dopeos`.
+- DopeOS-owned `os-release`, Calamares branding/app list, SDDM lock theme,
+  Quickshell rice, wallpapers, leaf icons, fastfetch banner, and helper scripts.
+- A clear path to fork more packages into our PKGBUILDs over time without
+  sacrificing native Steam or 32-bit gaming support.
 
-## What’s in 1.1
+See [`dopeos-repo/README.md`](dopeos-repo/README.md) for the signing key, repo
+build, local testing, and publishing workflow.
 
-- **Clean rebuild:** built from a fresh stage3 chroot populated only from this repository, so no maintainer accounts, browser profiles, game saves or local overrides are baked into the image. The theme is `chudos-theme-1.0-r52` with `chudos-theme-1.0-r49` installers still upgradeable via `sudo chudos-update`.
-- **Hyprland config that actually loads:** Hyprland 0.57 reads `~/.config/hypr/hyprland.lua` and ignores `hyprland.conf`. The rice is now a Lua config plus a `chudos-colors.lua` palette module, with `~/.config/hypr/local.lua` loaded for personal tweaks.
-- **Session reliability:** SDDM shows exactly the one session chosen in the installer (ChudOS or regular Plasma), seeded in `/var/lib/sddm/state.conf`. Portals and a polkit agent start from `chudos-portals` on OpenRC; `chudos-session` applies the rice before launch; waybar and fastfetch have system-wide fallbacks and reliable autostart.
-- **One look, no appearance page:** the refined Ashen greyscale rice — floating rounded top-bar capsules on a near-opaque bar, rounded windows — is the only ChudOS appearance and is applied to every install. `chudos-dotfiles` remains available for advanced users but the installer no longer asks.
-- **Installer:** desktop profile choices are Hyprland, regular Plasma and TTY-only; the chosen session is seeded for the installed user. Plasma comes from the opt-in `@plasma` set and is removed from non-Plasma installs. The progress panel lists finished stages at 100%, shows the real stage count, and no helper command can paint over the TUI.
-- **Fixes:** repaired `chudos-theme` merge collisions that could leave an ISO without `chudos-shell`, waybar config, portal prefs or dark-mode defaults; portal overrides live under `/etc/xdg-desktop-portal`.
-- **Settings/devices:** `chudos-settings` launcher; under Hyprland use `wdisplays` and compositor device tools (KDE device panels require a Plasma session).
-- **Branding & theme:** soft-white spiderweb ChudOS logo and ChudOS identity (no Gentoo welcome/identity leaks). Refined Ashen greyscale parity across Hyprland and regular Plasma (#000000 base, #D8D8D8 text, #E8E8E8 accents, #7A7A7A dim); translucent kitty (opacity 0.82, `auto` fonts) with a chafa-symbol cobweb fastfetch card, and `Super+Shift+S` screenshot snips.
-- **Hyprland UI:** near-opaque top bar (waybar) — left: clickable workspace boxes and window title; centre: mpris pill (icon, title and artist only — no stuck track time, no playlist name) that follows Spotify first and then BetterSoundCloud, and toggles the music dropdown; right: ▧ waypaper, ⟳ update badge, clock, tray, ▾ performance, ⏻ power. `chudos-menu` backs Super+D / Super+R, Super+M toggles a compact 340×340 music card with lightly frosted cover art, a spinning vinyl whose centre label is the current cover, bold pure black/white title/artist at the top left, an elapsed/total progress bar with borderless playback buttons directly beneath it, and a slim flat vertical volume bar on the right edge. `chudos-stats` opens the corner performance panel. Both dropdowns dismiss on outside click.
-- **Updates & packaging:** updates are not automatic — run `sudo chudos-update` yourself when the Waybar badge appears. `chudos-update` handles sync/@world/depclean/config/kernel+GRUB/flatpak/rice. Gentoo x86-64-v3 binpkgs are used by default via `--getbinpkg`, with `--fast`, `--strict-use`, `--buildpkg` and `--no-compile` controls; third-party overlays ship in the image so @world stays resolvable.
+## Defaults
+- **Launcher:** `fuzzel` · **File manager:** `thunar`
+- **Terminals:** `kitty` and `foot`
+- **Shell UI:** Quickshell only (no Waybar autostart)
+- **Wallpaper:** `/usr/share/dopeos/wallpaper/dopeos-wallpaper.png`, also used by
+  SDDM lock and hyprlock
+- **Fonts:** `noto-fonts-cjk`, Inter, JetBrains Mono
+- **Updates:** `sudo dopeos-update` → `pacman -Syu` across all configured repos
 
-> **Plasma & X11:** regular Plasma 6.8.3 in this image is **Wayland-only** (`startplasma-wayland`, no `startplasma-x11` / Plasma X11 session). X11 Plasma is not available in 1.1 without adding X11 session packages.
+## Build
+On an Artix/Arch host:
+```bash
+sudo ./build-in-container.sh repo     # build + sign the DopeOS repo (one time)
+sudo ./build.sh all                   # bootstrap, rootfs, ISO
+```
 
-## Colourways (dynamic accents)
+On any other host (Podman/Docker):
+```bash
+sudo ./build-in-container.sh repo
+sudo DOPEOS_CONTAINER_IMAGE=docker.io/artixlinux/artixlinux:latest ./build-in-container.sh all
+```
 
-The Deep Black base and grey text ramp never change, so CJK glyphs and kaomoji stay readable on every wallpaper. Only accents follow the colourway:
+The ISO build detects `dopeos-repo/out/x86_64/dopeos.db.tar.gz` automatically,
+installs DopeOS packages from the local signed repo, then rewrites `[dopeos]` in
+the installed system's `/etc/pacman.conf` to `DOPEOS_REPO_URL`
+(default `https://repo.dopeos.dev/$repo/os/$arch`).
 
-- **Automatic:** waypaper runs `chudos-accent "$wallpaper"` after each wallpaper change. It extracts a bright, saturated colour and retints Hyprland borders, waybar, GTK 3/4, kitty, wofi and Spicetify.
-- **Signature crimson:** `chudos-accent --apply /usr/share/chudos/colourways/chudos-crimson.json`
-- **Any colour:** `chudos-accent --apply '#ee0001'`
-- **Back to Ashen soft-white:** `chudos-accent --reset`
+## Regenerating branding art
+All leaf art comes from one 2048×2048 master (`branding/logo-master.png`) and
+the shipped wallpapers:
+```bash
+python3 branding/render-icons.py           # 256/512 PNGs + 7-frame ICO
+python3 branding/generate-branding-art.py  # vector logo.svg, login badge, social card
+```
 
-Presets live in `overlay/chudos-theme/chudos-theme/files/colourways/` and install to `/usr/share/chudos/colourways/`.
-
-## Recent desktop implementations (theme r41–r52)
-
-- **Spinning vinyl:** a rotating vinyl record drawn in GTK/Cairo has grooves, a fixed light reflection and the current cover as the centre label. It spins only while Spotify plays, and the cover is treated as the label rather than the whole card background.
-- **High-contrast everything:** `art_is_light()` drives pure white or black text, buttons, the seek bar and the volume bar. On dark art they are plain white; on light art they are plain black. No glows, outlines or button boxes, so nothing blends into the cover. Artwork detection never blocks the GTK thread.
-- **Faster track changes:** the card polls Spotify once every 250 ms with a single `playerctl` metadata call, and prepares artwork in a background thread. The name and cover appear much sooner without disturbing the animation.
-- **Waybar time removed:** the MPRIS pill's `{dynamic}` lists only title and artist, so the static track length/position that never moved is gone. The card keeps its elapsed/total labels and seek bar.
-- **Cleaner layout:** the title and artist are bold and slightly larger at the top left, the mute button is gone, and flat playback buttons sit directly under the progress bar. The volume control is a slim, flat vertical bar on the right edge; dragging it up raises Spotify-only volume and down lowers it, applied live while dragging. No system sink is touched.
-- **Smoother interaction:** dragging the seek bar only previews it; on release Spotify seeks to that point and playback continues from there without the bar snapping back. Volume changes are applied continuously during the drag (up = louder, down = quieter), without touching the system sink.
-- **Long titles:** a title too wide for the card wraps onto a second line instead of being cut off.
-- **Centred music pill:** the Spotify MPRIS pill sits alone at the centre of the top bar and shows only icon, title and artist. No audio visualizer is installed.
-- **Cleaner updater:** retired Vesktop entries are removed from custom Portage sets as well as `world`, so `@world` stops reinstalling it and the update badge clears after a successful run.
-- **Packaging:** these changes ship in `chudos-theme-1.0-r52`; theme r46 also added animation to floating window toggles.
-
-## Screenshots
-
-| Terminal | Top bar |
+## Project layout
+| Path | Purpose |
 |---|---|
-| ![ChudOS fastfetch card and health check](docs/screenshots/01-terminal.png) | ![Waybar](docs/screenshots/02-waybar.png) |
-
-| Music card | Music over wallpaper |
-|---|---|
-| ![Music card](docs/screenshots/03-music-card.png) | ![Music over wallpaper](docs/screenshots/06-music-background.png) |
-
-| Performance | Launcher |
-|---|---|
-| ![Performance panel](docs/screenshots/04-stats.png) | ![Curated application launcher](docs/screenshots/05-launcher.png) |
-
-## Key features
-
-- **Two desktop experiences:** Hyprland (Wayland) by default, with regular Plasma available through the opt-in profile.
-- **Gaming-oriented stack:** gamescope, gamemode, MangoHud, vkBasalt, vkd3d-proton, Lutris, Heroic, PipeWire/WirePlumber, Vulkan/Mesa tooling (and NVIDIA driver support option).
-- **Prebuilt essentials:** Firefox, Discord, OpenCode, Spotify, BetterSoundCloud (ad-free SoundCloud client), Dolphin, kitty, waybar, wofi, mako, mpv/imv and more (no compile during install for included apps).
-- **Music everywhere:** the Super+M card and vinyl show Spotify first, then fall back to BetterSoundCloud tracks through a small bundled bridge; BetterSoundCloud itself ships a matching black/JetBrains Mono ChudOS theme with Discord-level compositor transparency.
-- **ChudOS tooling:** `chudos-installer`, `chudos-update`, `chudos-rice`, `chudos-fastfetch`, `chudos-shell`, `chudos-session`, `chudos-wallpaper`, `chudos-shot`, `chudos-gaming`, `chudos-plasma-setup`, `chudos-settings`.
-
-## Install
-
-Download the latest release ISO (split parts + checksums): **[Releases](https://github.com/ugss96/ChudOS/releases)**
-
-Reassemble and verify (Linux/macOS):
-```bash
-cat chudos-1.1-Ashen-amd64.iso.part-* > chudos-1.1-Ashen-amd64.iso
-sha256sum -c SHA256SUMS.txt
-```
-
-Windows (PowerShell/CMD):
-```bat
-copy /b chudos-1.1-Ashen-amd64.iso.part-* chudos-1.1-Ashen-amd64.iso
-```
-
-Flash with Ventoy, Rufus, balenaEtcher, or `dd` (UEFI supported). Boot the live medium and run:
-```bash
-chudos-installer
-```
-
-Unattended install:
-```bash
-chudos-installer -c /etc/chudos/install.toml -y
-```
-
-## Package management & updates
-
-ChudOS uses **Portage** (Gentoo) and **OpenRC**. The Gentoo **x86-64-v3 binhost is configured by default** with source fallback: `emerge` prefers matching prebuilt binaries and builds from source when a binary does not match.
-
-```bash
-sudo emerge --sync
-sudo emerge -av <package>
-sudo emerge -avuDN @world
-```
-
-One-command updater:
-```bash
-sudo chudos-update           # sync, update world, depclean, config updates, flatpak, rice
-sudo chudos-update --check   # dry run
-```
-
-- Enabled repos in image config: `gentoo`, `chudos` (local overlay), and the three third-party overlays (`guru`, `hyproverlay`, `steam-overlay`), which ship in the image and stay enabled on installed systems.
-- See installed docs: `/usr/share/chudos/CHUDOS-INFO.txt`
-
-## Steam / 32-bit note
-
-This image is **64-bit only** (no multilib runtime shipped). Native 32-bit Steam/Wine stacks are not included yet.
-- **Flatpak Steam** works (kernel has 32-bit emulation). Flatpak and Flathub are preinstalled, so just install `com.valvesoftware.Steam`.
-- Distrobox is another option.
-- Native multilib/Steam support is on the roadmap.
-
-## Repository layout
-
-```text
-ChudOS/
-├── build.sh                  # build entry point
-├── config/                   # Portage config, repos, sets, profile bits
-├── kernel/                   # kernel config/patchset
-├── overlay/                  # ChudOS Gentoo overlay (ebuilds, theme/rice, tools)
-├── installer/                # Rust installer (chudos-installer)
-├── livecd/                   # live-medium overlay
-├── branding/                 # os-release, logos, version, issue
-├── scripts/                  # build pipeline stages (00-fetch … 50-check)
-└── docs/                     # build/architecture/release docs
-```
-
-## Building (from source)
-
-ChudOS is built on a Gentoo-capable host with the required tools and disk space.
-
-```bash
-git clone https://github.com/ugss96/ChudOS && cd ChudOS
-sudo ./build.sh fetch      # stage3, snapshots, overlays, patchset, vendor deps
-sudo ./build.sh bootstrap  # unpack/apply config/base system
-sudo ./build.sh kernel     # build chudos-kernel
-sudo ./build.sh rootfs     # emerge sets, installer, rice, branding
-sudo ./build.sh iso        # squashfs/initramfs/GRUB hybrid ISO
-# or
-sudo ./build.sh all
-```
-
-Output: `build/chudos-1.1-Ashen-amd64.iso`
-
-See [`docs/BUILD.md`](docs/BUILD.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/RELEASE.md`](docs/RELEASE.md) for details. If you are maintaining ChudOS or pushing out updates, start with [`docs/MAINTENANCE.txt`](docs/MAINTENANCE.txt).
-
-## Design rules
-
-1. **Everything is an ebuild where practical.** System components and theme are packaged in the overlay.
-2. **No silent patching.** Kernel patch sources/hashes are tracked and verified.
-3. **The rice is a package.** `chudos-theme`/`chudos-rice` can re-apply the look idempotently.
-4. **Installer installs the built system.** The live/install flow uses the produced rootfs + your choices.
+| `branding/` | `os-release`, `issue`, leaf master, SVG/PNG/ICO icons, wallpapers, ASCII banner, art generators |
+| `config/packages/` | Desktop, gaming, and live package lists |
+| `config/calamares/` | Calamares settings, branding, and app selection (native `steam`) |
+| `dopeos-repo/` | Signing key, PKGBUILDs, repo builder, README, CI publish workflow |
+| `overlay/dopeos-theme/` | Quickshell/Hyprland rice, wallpapers, SDDM lock theme, helper scripts |
+| `scripts/` | Bootstrap, rootfs, ISO, and verification stages |
 
 ## Roadmap
-
-Planned work beyond 1.1 is tracked in [`ROADMAP.md`](ROADMAP.md) (multilib/native Steam, encryption/install UX improvements, handheld support, richer UI shell experiments, etc.).
+1. **Now:** Artix/OpenRC base + Quickshell desktop + signed `[dopeos]` repo + Calamares ISO.
+2. **Next:** `linux-dopeos` kernel package, gaming/Mesa/PipeWire overrides in our repo.
+3. **Later:** A super-stripped-down DopeOS variant for low-power laptops, and gradual
+   growth of DopeOS-owned packages toward full independence.
 
 ## License
-
-MIT for the build system, installer, rice and docs (where applicable). Ebuilds follow Gentoo conventions (typically GPL-2.0). See [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE).

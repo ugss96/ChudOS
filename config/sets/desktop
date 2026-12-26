@@ -1,5 +1,5 @@
-# ChudOS desktop set — Hyprland/Wayland, black-transparent rice.
-# Display manager. SDDM is the shipped greeter (see chudos-desktop RDEPEND);
+# DopeOS desktop set — Hyprland/Wayland, black-transparent rice.
+# Display manager. SDDM is the shipped greeter (see dopeos-desktop RDEPEND);
 # listing it here means a fresh chroot gets it even though the meta package
 # itself is only pulled on demand.
 gui-apps/sddm
@@ -19,7 +19,7 @@ gui-libs/wlroots
 # Full/Minimal image never inherits Plasma or its login session.
 
 # Panels / launchers / notifications
-gui-apps/waybar
+gui-apps/quickshell
 gui-apps/wofi
 gui-apps/mako
 gui-apps/wlogout
@@ -74,6 +74,7 @@ media-fonts/inter
 media-fonts/jetbrains-mono
 media-fonts/noto
 media-fonts/noto-emoji
+media-fonts/noto-cjk
 media-fonts/nerdfonts
 media-fonts/fontawesome
 

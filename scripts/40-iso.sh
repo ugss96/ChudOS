@@ -1,213 +1,187 @@
 #!/usr/bin/env bash
-# Stage 40 — assemble the live ISO: initramfs, squashfs, GRUB hybrid image.
-#
-# Layout produced:
-#   /boot/grub/grub.cfg
-#   /boot/vmlinuz-chudos
-#   /boot/initramfs-chudos.img
-#   /live/chudos.squashfs          <- the live system, also the install source
-#   /chudos/version                <- branding, read by the live session
+# Stage: iso — build bootable DopeOS ISO (UEFI + BIOS) from rootfs.
 set -Eeuo pipefail
-CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export CHUDOS_ROOT
-source "${CHUDOS_ROOT}/scripts/lib/common.sh"
+DOPEOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/common.sh
+source "${DOPEOS_ROOT}/scripts/lib/common.sh"
 
-step "iso: building live medium"
 require_root
-require_cmd mksquashfs xorriso grub-mkrescue mformat dracut lsinitrd
-assert_stage_order iso
+require_artix_host
 trap_umount
 
-KREL="$(cat "${BUILD_DIR}/.kernel-release" 2>/dev/null || ls "${ROOTFS_DIR}/lib/modules" | sort -V | tail -n1)"
-[[ -n "${KREL}" ]] || die "kernel release unknown"
+step "iso: building DopeOS ISO"
+[[ -d "${CHROOT}/etc" ]] || die "chroot missing; run ./build.sh bootstrap/rootfs first"
 
-rm -rf "${ISO_STAGING}"
-install -d "${ISO_STAGING}/boot/grub" \
-           "${ISO_STAGING}/live" \
-           "${ISO_STAGING}/chudos"
+require_cmd mksquashfs xorriso grub-mkrescue grub-mkstandalone
 
-# ------------------------------------------------------------ kernel ---------
-info "copying kernel ${KREL}"
-cp -f "${ROOTFS_DIR}/boot/vmlinuz-${KREL}" "${ISO_STAGING}/boot/vmlinuz-chudos"
+WORK="${BUILD_DIR}/iso"
+ISO_DIR="${ISO_STAGING}"
+rm -rf "${WORK}" "${ISO_DIR}"
+mkdir -p "${WORK}" "${ISO_DIR}/boot/grub" "${ISO_DIR}/dopeos/${DOPEOS_ARCH}"
 
-# ---------------------------------------------------------- initramfs --------
-# Build inside the chroot so dracut sees the real module tree.
-step "iso: building live initramfs (dracut, dmsquash-live)"
+# Ensure kernel/initramfs exist in chroot
+KVER="$(chroot_sh "ls -1 /lib/modules 2>/dev/null | sort -V | tail -n1" | tr -d '\r')"
+[[ -n "${KVER}" ]] || die "no kernel modules found in chroot (/lib/modules empty)"
+info "kernel: ${KVER}"
+
+# Build initramfs for live boot (mkinitcpio)
+step "iso: generating initramfs"
 mount_chroot
-mkdir -p "${CHROOT}/etc/dracut.conf.d"
-DRACUT_CONFDIR="$(mktemp -d "${BUILD_DIR}/dracut-conf.XXXXXX")"
-cat > "${DRACUT_CONFDIR}/chudos-live.conf" <<EOF
-add_dracutmodules+=" dmsquash-live pollcdrom "
-omit_dracutmodules+=" network-legacy "
-# Do not force proprietary NVIDIA into the live initramfs: it can black-screen
-# before the live menu on hybrid/firmware-sensitive systems. The modules remain
-# on the live filesystem for installation/use; nouveau/simpledrm handle boot.
-force_drivers+=" overlay squashfs loop isofs sr_mod sd_mod ahci nvme usb-storage xhci_pci virtio_blk virtio_pci "
-compress="zstd"
-hostonly="no"
-use_fstab="no"
-early_microcode="yes"
-EOF
-# Build with host dracut using the chroot kernel modules. Building inside the
-# chroot produced a truncated initramfs missing dmsquash-live hooks. Include
-# the chroot's firmware too: nvidia-drivers installs its GSP blobs there, and
-# the host's /lib/firmware does not have them.
-dracut --confdir "${DRACUT_CONFDIR}" --force --no-hostonly --kver "${KREL}" \
-	--kmoddir "${CHROOT}/lib/modules/${KREL}" \
-	--fwdir "${CHROOT}/lib/firmware:/lib/firmware" \
-	"${CHROOT}/boot/initramfs-chudos.img" \
-	|| die "dracut failed"
-rm -rf "${DRACUT_CONFDIR}"
-if [[ -f "${CHROOT}/boot/initramfs-chudos.img" ]]; then
-	cp -f "${CHROOT}/boot/initramfs-chudos.img" "${ISO_STAGING}/boot/initramfs-chudos.img"
-elif [[ -f "${ROOTFS_DIR}/boot/initramfs-chudos.img" ]]; then
-	cp -f "${ROOTFS_DIR}/boot/initramfs-chudos.img" "${ISO_STAGING}/boot/initramfs-chudos.img"
-else
-	die "initramfs not found in chroot or rootfs"
+cp -fL /etc/resolv.conf "${CHROOT}/etc/resolv.conf" 2>/dev/null || true
+
+# Pacman sandbox can fail in containers.
+if [[ -f "${CHROOT}/etc/pacman.conf" ]]; then
+  sed -i 's/^#\?DownloadUser.*/#DownloadUser = alpm/' "${CHROOT}/etc/pacman.conf" || true
+  sed -i 's/^CheckSpace/#CheckSpace/' "${CHROOT}/etc/pacman.conf" || true
 fi
-if command -v lsinitrd >/dev/null 2>&1; then
-	if lsinitrd "${ISO_STAGING}/boot/initramfs-chudos.img" 2>/dev/null | grep -F 'dmsquash-live-root' >/dev/null; then
-		ok "initramfs contains dmsquash-live"
-	else
-		die "initramfs is missing dmsquash-live (live ISO would not boot)"
-	fi
+mkdir -p "${CHROOT}/var/cache/pacman/pkg"
+if [[ -x "${CHROOT}/usr/local/bin/pacman-safe" ]]; then
+  true
+else
+  install -d "${CHROOT}/usr/local/bin"
+  cat > "${CHROOT}/usr/local/bin/pacman-safe" <<'SH'
+#!/usr/bin/env bash
+args=()
+if /usr/bin/pacman --help 2>&1 | grep -q -- --disable-sandbox; then args+=(--disable-sandbox); fi
+exec /usr/bin/pacman "${args[@]}" "$@"
+SH
+  chmod +x "${CHROOT}/usr/local/bin/pacman-safe"
 fi
 
-# microcode blobs, if present
-for f in intel-uc.img amd-uc.img; do
-	[[ -f "${ROOTFS_DIR}/boot/${f}" ]] && cp -f "${ROOTFS_DIR}/boot/${f}" "${ISO_STAGING}/boot/${f}"
+# Install mkinitcpio config for live ISO if missing
+if [[ ! -f "${CHROOT}/etc/mkinitcpio.conf" ]]; then
+	chroot_sh "/usr/local/bin/pacman-safe -S --noconfirm --needed mkinitcpio" >/dev/null
+fi
+# Ensure mkinitcpio-archiso hooks are installed (provides archiso hook)
+chroot_sh "/usr/local/bin/pacman-safe -S --noconfirm --needed mkinitcpio squashfs-tools >/dev/null 2>&1 || true"
+chroot_sh "/usr/local/bin/pacman-safe -S --noconfirm --needed mkinitcpio-archiso >/dev/null 2>&1 || true" || warn "mkinitcpio-archiso not available; live boot may fail"
+
+# Ensure hooks are sane for live squashfs boot (archiso hook required)
+if grep -q '^HOOKS=' "${CHROOT}/etc/mkinitcpio.conf"; then
+	sed -i 's/^HOOKS=.*/HOOKS=(base udev modconf kms block filesystems keyboard archiso archiso_loop_mnt)/' "${CHROOT}/etc/mkinitcpio.conf"
+fi
+if grep -q '^COMPRESSION=' "${CHROOT}/etc/mkinitcpio.conf"; then
+	sed -i 's/^COMPRESSION=.*/COMPRESSION="zstd"/' "${CHROOT}/etc/mkinitcpio.conf"
+fi
+
+# Ensure archiso hooks exist
+chroot_sh "test -f /usr/lib/initcpio/hooks/archiso && test -f /usr/lib/initcpio/install/archiso" || die "mkinitcpio-archiso hooks missing in chroot"
+
+# Build initramfs image (fatal on error)
+chroot_sh "mkinitcpio -k ${KVER} -g /boot/initramfs-linux.img"
+
+# Locate kernel + initramfs
+VMLINUZ=""
+INITRAMFS=""
+for cand in \
+	"${CHROOT}/boot/vmlinuz-${DOPEOS_KERNEL_PKG}" \
+	"${CHROOT}/boot/vmlinuz-linux-zen" \
+	"${CHROOT}/boot/vmlinuz-linux" \
+	"${CHROOT}/boot/vmlinuz-${KVER}"; do
+	[[ -f "$cand" ]] && VMLINUZ="$cand" && break
+done
+for cand in \
+	"${CHROOT}/boot/initramfs-${DOPEOS_KERNEL_PKG}.img" \
+	"${CHROOT}/boot/initramfs-linux-zen.img" \
+	"${CHROOT}/boot/initramfs-linux.img" \
+	"${CHROOT}/boot/initramfs-${KVER}.img"; do
+	[[ -f "$cand" ]] && INITRAMFS="$cand" && break
+done
+# Fallback: first vmlinuz/initramfs in /boot
+if [[ -z "$VMLINUZ" ]]; then
+	VMLINUZ="$(ls -1 "${CHROOT}"/boot/vmlinuz-* 2>/dev/null | head -n1 || true)"
+fi
+if [[ -z "$INITRAMFS" ]]; then
+	INITRAMFS="$(ls -1 "${CHROOT}"/boot/initramfs-*.img 2>/dev/null | head -n1 || true)"
+fi
+[[ -n "$VMLINUZ" && -f "$VMLINUZ" ]] || die "could not find kernel image in chroot /boot"
+[[ -n "$INITRAMFS" && -f "$INITRAMFS" ]] || die "could not find initramfs in chroot /boot"
+
+cp -f "$VMLINUZ" "${ISO_DIR}/boot/vmlinuz"
+cp -f "$INITRAMFS" "${ISO_DIR}/boot/initramfs.img"
+# Copy microcode if present
+for uc in intel-ucode.img amd-ucode.img; do
+	[[ -f "${CHROOT}/boot/${uc}" ]] && cp -f "${CHROOT}/boot/${uc}" "${ISO_DIR}/boot/${uc}"
 done
 
-# ----------------------------------------------------------- squashfs --------
-step "iso: compressing live filesystem"
-if [[ -n "${CHUDOS_REUSE_SQUASHFS:-}" && -f "${CHUDOS_REUSE_SQUASHFS}" ]]; then
-	info "reusing existing squashfs: ${CHUDOS_REUSE_SQUASHFS}"
-	cp -f "${CHUDOS_REUSE_SQUASHFS}" "${ISO_STAGING}/live/chudos.squashfs"
-else
-	# The live overlay: strip anything the live session must generate itself.
-	LIVE_ROOT="${BUILD_DIR}/live-root"
-	rm -rf "${LIVE_ROOT}"
-	cp -a "${ROOTFS_DIR}" "${LIVE_ROOT}"
-	rm -rf "${LIVE_ROOT}/etc/machine-id" "${LIVE_ROOT}/var/lib/systemd" 2>/dev/null || true
-	: > "${LIVE_ROOT}/etc/machine-id"
-	rm -f "${LIVE_ROOT}/etc/ssh/ssh_host_"* 2>/dev/null || true
-	# live-specific files (exclude boot/grub template; ISO staging gets the rendered grub.cfg)
-	cp -a "${CHUDOS_ROOT}/livecd/etc/." "${LIVE_ROOT}/etc/" 2>/dev/null || true
-	cp -a "${CHUDOS_ROOT}/livecd/usr/." "${LIVE_ROOT}/usr/" 2>/dev/null || true
-	chmod +x "${LIVE_ROOT}/usr/local/bin/chudos-live-session" 2>/dev/null || true
+# Unmount chroot bind mounts before squashing (prevents I/O errors and leaking host proc/sys/dev).
+umount_chroot || true
 
-	# The system reference must exist on every medium, even if the theme
-	# package was skipped or its merge failed. Keep it in sync with the repo
-	# copy rather than trusting whatever the last emerge left behind.
-	install -Dm0644 \
-		"${CHUDOS_ROOT}/overlay/chudos-theme/chudos-theme/files/CHUDOS-INFO.txt" \
-		"${LIVE_ROOT}/usr/share/chudos/CHUDOS-INFO.txt"
+# Squashfs root image
+step "iso: creating squashfs (this can take a while)"
+mkdir -p "${ISO_DIR}/dopeos/${DOPEOS_ARCH}"
+# Exclude boot artifacts and runtime junk
+mksquashfs "${CHROOT}" "${ISO_DIR}/dopeos/${DOPEOS_ARCH}/airootfs.sfs" \
+	-comp zstd -Xcompression-level 15 \
+	-e boot/vmlinuz* boot/initramfs* boot/*.img \
+	-e var/cache/pacman/pkg/* \
+	-e var/tmp/* \
+	-e tmp/* \
+	-e run/* \
+	-e proc/* \
+	-e sys/* \
+	-e dev/* \
+	-e root/.cache/* \
+	-e home/*/.cache/*
 
-	# The live tree is the install source: the installer rsyncs it with
-	# --numeric-ids, so every owner here is copied to the target verbatim.
-	# Normalize only files the build host wrote as its own user; system
-	# accounts (mail, sddm, polkitd, portage, messagebus) keep their owners,
-	# and no chown touches a root-owned file, so setuid/setgid bits survive.
-	chown 0:0 "${LIVE_ROOT}" 2>/dev/null || true
-	# The build runs as root inside Docker, but the bind-mounted source tree
-	# belongs to the invoking user; use that uid, not `id -u`.
-	BUILD_UID="$(stat -c %u "${CHUDOS_ROOT}" 2>/dev/null || id -u)"
-	if [[ ${BUILD_UID} -ne 0 ]]; then
-		find "${LIVE_ROOT}" -xdev -uid "${BUILD_UID}" -exec chown 0:0 {} + 2>/dev/null || true
-	fi
+# GRUB config for ISO
+cat > "${ISO_DIR}/boot/grub/grub.cfg" <<'EOF'
+set default=0
+set timeout=5
+insmod iso9660
+insmod part_gpt
+insmod part_msdos
+insmod fat
 
-	# dbus-daemon-launch-helper must be setuid root and group messagebus.
-	# A mass chown used to strip this to 0110 root:root, which made polkitd
-	# impossible to D-Bus activate (no authentication agent on the desktop).
-	DBUS_HELPER="${LIVE_ROOT}/usr/libexec/dbus-daemon-launch-helper"
-	if [[ -e ${DBUS_HELPER} ]]; then
-		chown 0:messagebus "${DBUS_HELPER}" 2>/dev/null || chown 0:101 "${DBUS_HELPER}" 2>/dev/null || true
-		chmod 4754 "${DBUS_HELPER}"
-	fi
-	[[ "$(stat -c %u "${LIVE_ROOT}")" == 0 ]] || die "live root is not owned by root"
-	[[ "$(stat -c %u "${LIVE_ROOT}/usr")" == 0 ]] || die "live /usr is not owned by root"
-	[[ "$(stat -c %u "${LIVE_ROOT}/etc")" == 0 ]] || die "live /etc is not owned by root"
-	if [[ -e ${DBUS_HELPER} ]]; then
-		[[ "$(stat -c '%a %u' "${DBUS_HELPER}")" == "4754 0" ]] \
-			|| die "dbus-daemon-launch-helper has wrong permissions: $(stat -c '%a %u:%g' "${DBUS_HELPER}")"
-	fi
+menuentry "DopeOS Live (OpenRC)" {
+    search --no-floppy --set=root --label DOPEOS
+    if [ ! -f /boot/vmlinuz ]; then
+        search --no-floppy --set=root --file /dopeos/x86_64/airootfs.sfs
+    fi
+    linux /boot/vmlinuz archisobasedir=dopeos archisolabel=DOPEOS copytoram=n cow_spacesize=2G loglevel=4 quiet splash
+    initrd /boot/initramfs.img
+}
 
-	# --- strip regenerable leftovers from the live tree --------------------------
-	# Python bytecode is recreated on first use; dropping it keeps the squashfs
-	# smaller without changing behaviour.
-	find "${LIVE_ROOT}" -xdev -type d -name __pycache__ -prune \
-		-exec rm -rf {} + 2>/dev/null || true
-	find "${LIVE_ROOT}" -xdev -type f -name '*.pyc' -delete 2>/dev/null || true
-	# The cava visualizer was removed in r51. A reused chroot can still carry
-	# its helper or config, so make sure none of it reaches a fresh install.
-	rm -f "${LIVE_ROOT}/usr/bin/chudos-visualizer" \
-		"${LIVE_ROOT}"/home/*/.local/bin/chudos-visualizer 2>/dev/null || true
-	rm -rf "${LIVE_ROOT}/etc/cava" "${LIVE_ROOT}/home/"*/.config/cava \
-		"${LIVE_ROOT}/root/.config/cava" 2>/dev/null || true
+menuentry "DopeOS Live (safe graphics / nomodeset)" {
+    search --no-floppy --set=root --label DOPEOS
+    if [ ! -f /boot/vmlinuz ]; then
+        search --no-floppy --set=root --file /dopeos/x86_64/airootfs.sfs
+    fi
+    linux /boot/vmlinuz archisobasedir=dopeos archisolabel=DOPEOS copytoram=n cow_spacesize=2G nomodeset noapic loglevel=4
+    initrd /boot/initramfs.img
+}
+EOF
 
-	# --- live-only autologin -----------------------------------------------------
-	# tty1 logs in as root and runs the live session. Two mechanisms, because a
-	# stage3 may use either: OpenRC's agetty services (livecd/etc/conf.d) and
-	# sysvinit's /etc/inittab. The inittab is patched here, with a backup the
-	# installer restores so the target system boots to a normal login.
-	if [[ -f "${LIVE_ROOT}/etc/inittab" ]]; then
-		cp -a "${LIVE_ROOT}/etc/inittab" "${LIVE_ROOT}/etc/inittab.chudos-orig"
-		# Autologin root on tty1..tty6: the live root password is locked, so a
-		# plain login prompt on tty2+ would be a dead end. The installer
-		# restores inittab.chudos-orig on the target, which undoes this.
-		sed -i -E '/tty[1-6]/ s|(/sbin/agetty)([[:space:]])|\1 --autologin root\2|' \
-			"${LIVE_ROOT}/etc/inittab"
-		# Also give the live medium a serial console (headless installs and
-		# automated testing). The installer restores inittab.chudos-orig.
-		sed -i -E 's|^#s0:.*|s0:12345:respawn:/sbin/agetty --autologin root -L 115200 ttyS0 vt100|' \
-			"${LIVE_ROOT}/etc/inittab"
-	elif [[ -f "${LIVE_ROOT}/etc/init.d/agetty.tty1" ]]; then
-		# OpenRC-only stage3: enable the agetty service in the default runlevel.
-		mkdir -p "${LIVE_ROOT}/etc/runlevels/default"
-		ln -sfn /etc/init.d/agetty.tty1 "${LIVE_ROOT}/etc/runlevels/default/agetty.tty1"
-	fi
-
-	mksquashfs_root "${LIVE_ROOT}" "${ISO_STAGING}/live/chudos.squashfs" chudos
+# Add microcode to initrd line if available (grub will use first initrd; keep simple by rebuilding combined initrd? no)
+# Better: include microcode as first initrd in grub.cfg when present.
+if [[ -f "${ISO_DIR}/boot/intel-ucode.img" || -f "${ISO_DIR}/boot/amd-ucode.img" ]]; then
+	UC_LINE=""
+	[[ -f "${ISO_DIR}/boot/intel-ucode.img" ]] && UC_LINE+=" /boot/intel-ucode.img"
+	[[ -f "${ISO_DIR}/boot/amd-ucode.img" ]] && UC_LINE+=" /boot/amd-ucode.img"
+	sed -i "s|initrd /boot/initramfs.img|initrd${UC_LINE} /boot/initramfs.img|g" "${ISO_DIR}/boot/grub/grub.cfg"
 fi
 
-# ------------------------------------------------------------- branding ------
-{
-	printf 'CHUDOS_VERSION=%s\n' "${CHUDOS_VERSION_FULL}"
-	printf 'CHUDOS_CODENAME=%s\n' "${CHUDOS_CODENAME}"
-	printf 'CHUDOS_KERNEL=%s\n' "${KREL}"
-	printf 'CHUDOS_ARCH=%s\n' "${CHUDOS_ARCH}"
-	printf 'CHUDOS_BUILD=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-} > "${ISO_STAGING}/chudos/version"
-cp -f "${CHUDOS_ROOT}/branding/logo.svg" "${ISO_STAGING}/chudos/logo.svg" 2>/dev/null || true
+# Build hybrid BIOS/UEFI ISO
+step "iso: creating hybrid ISO"
+mkdir -p "${BUILD_DIR}"
+ISO_OUT="${BUILD_DIR}/${DOPEOS_ID:-dopeos}-${DOPEOS_VERSION_FULL}-${DOPEOS_ARCH}.iso"
 
-# -------------------------------------------------------------- grub ---------
-step "iso: writing the GRUB configuration"
-VOLID="CHUDOS_${CHUDOS_VERSION//./_}"
-sed -e "s|@VOLID@|${VOLID}|g" \
-    -e "s|@VERSION_FULL@|${CHUDOS_VERSION_FULL}|g" \
-    "${CHUDOS_ROOT}/livecd/boot/grub/grub.cfg" \
-    > "${ISO_STAGING}/boot/grub/grub.cfg"
+grub-mkrescue -o "${ISO_OUT}" "${ISO_DIR}" -volid "DOPEOS" \
+	--modules="part_gpt part_msdos fat iso9660 linux normal search search_label configfile echo all_video gfxterm gfxmenu png jpeg" \
+	|| {
+		warn "grub-mkrescue failed; trying xorriso fallback"
+		xorriso -as mkisofs \
+			-iso-level 3 -full-iso9660-filenames \
+			-volid DOPEOS \
+			-eltorito-boot boot/grub/i386-pc/eltorito.img \
+				-no-emul-boot -boot-load-size 4 -boot-info-table \
+			-isohybrid-mbr /usr/lib/grub/i386-pc/boot_hybrid.img \
+			-eltorito-alt-boot \
+				-e EFI/boot/bootx64.efi -no-emul-boot -isohybrid-gpt-basdat \
+			-output "${ISO_OUT}" "${ISO_DIR}"
+	}
 
-# --------------------------------------------------------------- iso ---------
-# grub-mkrescue builds the BIOS El Torito image and the EFI system image for
-# us; hand-rolling them with xorriso means keeping two sets of GRUB modules in
-# sync, which is a bug factory. Extra xorriso arguments go after `--`.
-step "iso: building the hybrid image (grub-mkrescue)"
-# chudos.squashfs can exceed 4 GiB; ISO 9660 level 3 removes the per-file limit.
-grub-mkrescue \
-	--output="${ISO_OUT}" \
-	--product-name="ChudOS" \
-	--product-version="${CHUDOS_VERSION_FULL}" \
-	--iso-level 3 \
-	"${ISO_STAGING}" \
-	-- -volid "${VOLID}" \
-	|| die "grub-mkrescue failed"
+( cd "${BUILD_DIR}" && sha256sum "$(basename -- "${ISO_OUT}")" > "$(basename -- "${ISO_OUT}").sha256" )
 
-# ------------------------------------------------------------ checksums ------
-( cd "$(dirname -- "${ISO_OUT}")" && sha256sum "$(basename -- "${ISO_OUT}")" > "$(basename -- "${ISO_OUT}").sha256" )
-
-ok "ISO built: ${ISO_OUT} ($(du -h "${ISO_OUT}" | cut -f1))"
-ok "checksum:  ${ISO_OUT}.sha256"
-info "flash with:  sudo dd if=${ISO_OUT} of=/dev/sdX bs=4M status=progress oflag=sync"
-info "or boot in QEMU:"
-info "  qemu-system-x86_64 -m 4096 -enable-kvm -cdrom ${ISO_OUT} -boot d"
+ok "ISO created: ${ISO_OUT}"
+ls -lh "${ISO_OUT}" "${ISO_OUT}.sha256"

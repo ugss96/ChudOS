@@ -230,7 +230,7 @@ impl App {
             should_quit: false,
             dry_run,
             yes,
-            log_path: log.unwrap_or_else(|| PathBuf::from("/var/log/chudos-install.log")),
+            log_path: log.unwrap_or_else(|| PathBuf::from("/var/log/dopeos-install.log")),
             prefilled: false,
             region_source,
             list_area: None,
@@ -449,7 +449,7 @@ impl App {
 
     pub fn field_help(&self, step: Step, i: usize) -> String {
         let base = match (step, i) {
-            (Step::Encryption, 0) => "at least 8 characters; required to unlock the disk at boot",
+            (Step::Encryption, 0) => "at least 4 characters; required to unlock the disk at boot",
             (Step::Locale, 0) => "e.g. Europe/London",
             (Step::Locale, 1) => "e.g. en_US.UTF-8",
             (Step::Locale, 2) => "e.g. us, gb, de, dvorak",
@@ -820,13 +820,13 @@ impl App {
             KeyCode::Enter => {
                 self.commit_encryption();
                 if self.cfg.encryption == Encryption::Luks
-                    && self.cfg.luks_passphrase.len() < 8
+                    && self.cfg.luks_passphrase.len() < 4
                 {
                     // Make the user set a passphrase before moving on.
                     self.field = 0;
                     self.begin_edit();
                     self.error =
-                        Some("set a LUKS passphrase of at least 8 characters".into());
+                        Some("set a LUKS passphrase of at least 4 characters".into());
                 } else {
                     self.goto(self.step.next());
                 }

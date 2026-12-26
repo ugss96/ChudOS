@@ -1,117 +1,111 @@
 #!/usr/bin/env bash
-# Stage 10 — unpack the stage3 into ${CHROOT}, install the ChudOS portage
-# configuration, add the chudos overlay, and emerge the base @world.
+# Stage: bootstrap — create Artix base system in build/chroot.
 set -Eeuo pipefail
-CHUDOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-export CHUDOS_ROOT
-source "${CHUDOS_ROOT}/scripts/lib/common.sh"
+DOPEOS_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/common.sh
+source "${DOPEOS_ROOT}/scripts/lib/common.sh"
 
-step "bootstrap: preparing ${CHROOT}"
 require_root
-require_gentoo
-require_cmd tar
-assert_stage_order bootstrap
+require_artix_host
 trap_umount
 
-STAGE3_FILE="$(cat "${BUILD_DIR}/.stage3-path" 2>/dev/null || true)"
-PORTAGE_FILE="$(cat "${BUILD_DIR}/.portage-path" 2>/dev/null || true)"
-[[ -f "${STAGE3_FILE}" ]] || die "stage3 missing; run ./build.sh fetch"
-[[ -f "${PORTAGE_FILE}" ]] || die "portage snapshot missing; run ./build.sh fetch"
+step "bootstrap: Artix ${DOPEOS_INIT} base (${DOPEOS_ARCH})"
 
-# ------------------------------------------------------------- unpack --------
-if [[ ! -d "${CHROOT}/etc" ]]; then
-	mkdir -p "${CHROOT}"
-	info "unpacking $(basename -- "${STAGE3_FILE}")"
-	tar -xpf "${STAGE3_FILE}" --xattrs --numeric-owner -C "${CHROOT}" \
-		--exclude='dev/*' || die "stage3 extraction failed"
-	ok "stage3 unpacked"
-else
-	info "chroot already populated; skipping unpack"
-fi
+PACSTRAP="$(pacstrap_cmd)"
+require_cmd "$PACSTRAP" pacman-key
+info "using ${PACSTRAP}"
 
-# --------------------------------------------------- portage tree ------------
-if [[ ! -d "${CHROOT}/var/db/repos/gentoo/metadata" ]]; then
-	info "unpacking $(basename -- "${PORTAGE_FILE}")"
-	mkdir -p "${CHROOT}/var/db/repos/gentoo"
-	tar -xpf "${PORTAGE_FILE}" --numeric-owner -C "${CHROOT}/var/db/repos/gentoo" \
-		--strip-components=1 || die "portage snapshot extraction failed"
-	ok "portage tree installed"
-fi
-
-# ------------------------------------------------- install our config --------
-step "bootstrap: installing ChudOS portage configuration"
-install -d "${CHROOT}/etc/portage/repos.conf" \
-           "${CHROOT}/etc/portage/package.use" \
-           "${CHROOT}/etc/portage/package.accept_keywords" \
-           "${CHROOT}/etc/portage/package.license" \
-           "${CHROOT}/etc/portage/package.mask" \
-           "${CHROOT}/etc/portage/package.env" \
-           "${CHROOT}/etc/portage/env" \
-           "${CHROOT}/etc/portage/sets" \
-           "${CHROOT}/usr/local/portage/chudos" \
-           "${CHROOT}/etc/portage/binrepos.conf" \
-           "${CHROOT}/var/db/repos" \
-           "${CHROOT}/var/cache/distfiles"
-
-# Overwrite the generic stage3 binhost with the x86-64-v3 one that matches
-# -march=x86-64-v3 / RUSTFLAGS target-cpu=x86-64-v3 above.
-install -m 0644 "${CHUDOS_ROOT}/config/binrepos.conf/gentoo.conf" \
-	"${CHROOT}/etc/portage/binrepos.conf/gentoo.conf"
-
-install -m 0644 "${CHUDOS_ROOT}/config/make.conf"        "${CHROOT}/etc/portage/make.conf"
-install -m 0644 "${CHUDOS_ROOT}/config/world"            "${CHROOT}/var/lib/portage/world"
-for f in "${CHUDOS_ROOT}"/config/package.use/*; do
-	install -m 0644 "$f" "${CHROOT}/etc/portage/package.use/$(basename -- "$f")"
-done
-for d in package.accept_keywords package.license package.mask; do
-	for f in "${CHUDOS_ROOT}/config/${d}"/*; do
-		[[ -e "$f" ]] || continue
-		install -m 0644 "$f" "${CHROOT}/etc/portage/${d}/$(basename -- "$f")"
+# Clean any partial/broken previous bootstrap
+if [[ -d "${CHROOT}" ]] && [[ -n "$(ls -A "${CHROOT}" 2>/dev/null)" ]]; then
+	warn "existing chroot found at ${CHROOT}; removing for clean bootstrap"
+	umount_chroot 2>/dev/null || true
+	# best-effort extra unmounts for stale mounts
+	umount -R "${CHROOT}" 2>/dev/null || true
+	for m in proc sys dev/pts dev/shm dev tmp; do
+		umount -R "${CHROOT}/${m}" 2>/dev/null || umount -l "${CHROOT}/${m}" 2>/dev/null || true
 	done
-done
-for f in "${CHUDOS_ROOT}"/config/repos.conf/*.conf; do
-	install -m 0644 "$f" "${CHROOT}/etc/portage/repos.conf/$(basename -- "$f")"
-done
+	rm -rf "${CHROOT}"
+fi
+mkdir -p "${CHROOT}" "${CACHE_DIR}/pacman"
+# Make chroot a mountpoint (libalpm/pacman disk-space checks can fail otherwise).
+mount --bind "${CHROOT}" "${CHROOT}"
+CHROOT_SELF_MOUNT=1
 
-# The overlay is bind-available at build time, but we want it *inside* the
-# chroot so emerge works with no host bind mounts: copy it.
-rm -rf "${CHROOT}/usr/local/portage/chudos"
-cp -a "${CHUDOS_ROOT}/overlay" "${CHROOT}/usr/local/portage/chudos"
-ok "overlay copied to /usr/local/portage/chudos"
+# Ensure keyring on host (best effort)
+pacman-key --init 2>/dev/null || true
+pacman-key --populate artix 2>/dev/null || true
+pacman-key --populate archlinux 2>/dev/null || true
 
-# Third-party overlays (::guru, ::hyproverlay, ::steam-overlay). These are
-# cloned into the build cache by the fetch stage; materialise them where the
-# repos.conf entries expect them. They keep their .git so `emerge --sync`
-# on the target can update them later.
-for entry in "${CHUDOS_OVERLAYS[@]}"; do
-	name="${entry%%|*}"
-	clone_overlay "${name}" "${CACHE_DIR}/repos/${name}"
-	dest="${CHROOT}/var/db/repos/${name}"
-	rm -rf "${dest}"
-	cp -a "${CACHE_DIR}/repos/${name}" "${dest}"
-	chown -R root:root "${dest}"
-	ok "overlay ${name} installed to /var/db/repos/${name}"
-done
+# Base package set
+mapfile -t BASE_PKGS < <(grep -vE '^\s*(#|$)' "${DOPEOS_ROOT}/config/packages/base.list")
+# Kernel package
+BASE_PKGS+=("${DOPEOS_KERNEL_PKG}" "${DOPEOS_KERNEL_PKG}-headers")
 
-# The installer crate is built by its ebuild; nothing to do here.
+step "installing base packages into ${CHROOT}"
+"${PACSTRAP}" -c "${CHROOT}" "${BASE_PKGS[@]}"
 
-# ------------------------------------------------- profile + env ------------
-step "bootstrap: selecting profile"
+# Copy DNS for chroot operations
+cp -fL /etc/resolv.conf "${CHROOT}/etc/resolv.conf" 2>/dev/null || true
+
+# Pacman sandbox (Landlock/download user) can fail inside containers; disable in chroot.
+if [[ -f "${CHROOT}/etc/pacman.conf" ]]; then
+	sed -i 's/^#\?DownloadUser.*/#DownloadUser = alpm/' "${CHROOT}/etc/pacman.conf" || true
+	sed -i 's/^CheckSpace/#CheckSpace/' "${CHROOT}/etc/pacman.conf" || true
+fi
+mkdir -p "${CHROOT}/var/cache/pacman/pkg"
+chmod 755 "${CHROOT}/var/cache/pacman/pkg" || true
+# Install a pacman wrapper that adds --disable-sandbox when supported.
+install -d "${CHROOT}/usr/local/bin"
+cat > "${CHROOT}/usr/local/bin/pacman-safe" <<'SH'
+#!/usr/bin/env bash
+args=()
+if /usr/bin/pacman --help 2>&1 | grep -q -- --disable-sandbox; then
+  args+=(--disable-sandbox)
+fi
+exec /usr/bin/pacman --noconfirm --needed --ask=4 "${args[@]}" "$@"
+SH
+chmod +x "${CHROOT}/usr/local/bin/pacman-safe"
+# Install a pacman wrapper that adds --disable-sandbox when supported.
+install -d "${CHROOT}/usr/local/bin"
+cat > "${CHROOT}/usr/local/bin/pacman-safe" <<'SH'
+#!/usr/bin/env bash
+args=()
+if /usr/bin/pacman --help 2>&1 | grep -q -- --disable-sandbox; then
+  args+=(--disable-sandbox)
+fi
+exec /usr/bin/pacman "${args[@]}" "$@"
+SH
+chmod +x "${CHROOT}/usr/local/bin/pacman-safe"
+
+# Basic locale/time defaults (installer will finalize)
+printf 'LANG=en_US.UTF-8\n' > "${CHROOT}/etc/locale.conf"
+printf 'dopeos\n' > "${CHROOT}/etc/hostname"
+cat > "${CHROOT}/etc/hosts" <<'EOF'
+127.0.0.1   localhost
+::1         localhost
+127.0.1.1   dopeos.localdomain dopeos
+EOF
+
+# Ensure locale.gen has en_US.UTF-8
+if grep -q '^#en_US.UTF-8 UTF-8' "${CHROOT}/etc/locale.gen" 2>/dev/null; then
+	sed -i 's/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' "${CHROOT}/etc/locale.gen"
+elif ! grep -q '^en_US.UTF-8 UTF-8' "${CHROOT}/etc/locale.gen" 2>/dev/null; then
+	printf 'en_US.UTF-8 UTF-8\n' >> "${CHROOT}/etc/locale.gen"
+fi
+
 mount_chroot
-chroot_sh "eselect profile set chudos:default/linux/${STAGE3_ARCH}/chudos 2>/dev/null \
-	|| eselect profile list | sed -n '1,200p'"
+chroot_sh "locale-gen || true"
 
-# ------------------------------------------------- emerge base ---------------
-step "bootstrap: emerging base system (this is the long part)"
-# Exclude packages with known merged-usr internal collision issues in this
-# environment; stage3 already provides working versions. Can be revisited later.
-chroot_sh "emerge --quiet-build=y --jobs=${CHUDOS_JOBS} --load-average=$((CHUDOS_JOBS * 2)) \
-	--newuse --update --deep --keep-going \
-	--exclude='app-alternatives/awk sys-apps/coreutils sys-apps/shadow sys-apps/systemd-utils' @world" \
-	|| warn "base @world emerge had failures (continuing; check logs if needed)"
+# Make sure pacman is configured sanely in target (color off for logs, ParallelDownloads ok)
+if [[ -f "${CHROOT}/etc/pacman.conf" ]]; then
+	sed -i 's/^#Color/Color/' "${CHROOT}/etc/pacman.conf" || true
+	sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 5/' "${CHROOT}/etc/pacman.conf" || true
+fi
 
-step "bootstrap: toolchain sanity"
-chroot_sh "gcc-config -l; eselect news read --quiet 2>/dev/null || true"
+# Enable core services (OpenRC names on Artix)
+for svc in dbus elogind NetworkManager cronie sshd bluetoothd; do
+	chroot_sh "rc-update add ${svc} default >/dev/null 2>&1 || true"
+done
+# pipewire/wireplumber are user services; no system rc needed.
 
-ok "bootstrap complete"
-info "next: ./build.sh kernel"
+ok "bootstrap complete: ${CHROOT}"

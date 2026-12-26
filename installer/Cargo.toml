@@ -1,16 +1,16 @@
 [package]
-name = "chudos-installer"
+name = "dopeos-installer"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.75"
-description = "ChudOS installer — a black, mouse- and keyboard-driven install wizard"
+description = "DopeOS installer — a black, mouse- and keyboard-driven install wizard"
 license = "MIT"
-authors = ["The ChudOS Project <ugss96@users.noreply.github.com>"]
-repository = "https://github.com/ugss96/ChudOS"
+authors = ["The DopeOS Project <ugss96@users.noreply.github.com>"]
+repository = "https://github.com/ugss96/DopeOS"
 readme = "README.md"
 
 [[bin]]
-name = "chudos-installer"
+name = "dopeos-installer"
 path = "src/main.rs"
 
 [dependencies]

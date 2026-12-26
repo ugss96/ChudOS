@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=DopeOS
+Comment=DopeOS desktop (Hyprland, Wayland)
+Exec=/usr/bin/dopeos-session
+TryExec=/usr/bin/dopeos-session
+Type=Application
+DesktopNames=Hyprland

@@ -235,7 +235,14 @@ impl Runner {
 
         let out = child.wait_with_output()?;
         for line in String::from_utf8_lossy(&out.stderr).lines() {
+            let line = sanitize_line(line);
+            if line.is_empty() { continue; }
             self.info(format!("  {line}"));
+            self.write_log(&format!("  {line}"));
+        }
+        for line in String::from_utf8_lossy(&out.stdout).lines() {
+            let line = sanitize_line(line);
+            if line.is_empty() { continue; }
             self.write_log(&format!("  {line}"));
         }
         if !out.status.success() {
@@ -329,11 +336,46 @@ fn stream_lines<R: Read>(mut reader: R, mut on_line: impl FnMut(String)) {
     flush_line(&mut buf, &mut on_line);
 }
 
+fn sanitize_line(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\x1b' => {
+                // Strip CSI/OSC-like escape sequences.
+                if let Some(&'[') = chars.peek() {
+                    chars.next();
+                    while let Some(&n) = chars.peek() {
+                        chars.next();
+                        if ('@'..='~').contains(&n) { break; }
+                    }
+                } else if let Some(&']') = chars.peek() {
+                    chars.next();
+                    while let Some(n) = chars.next() {
+                        if n == '\x07' { break; }
+                        if n == '\x1b' { if let Some(&'\\') = chars.peek() { chars.next(); } break; }
+                    }
+                }
+            }
+            '\t' => out.push_str("    "),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    let trimmed = out.trim_end().to_string();
+    const MAX: usize = 500;
+    if trimmed.chars().count() > MAX {
+        trimmed.chars().take(MAX).collect()
+    } else {
+        trimmed
+    }
+}
+
 fn flush_line(buf: &mut Vec<u8>, on_line: &mut impl FnMut(String)) {
     if buf.is_empty() {
         return;
     }
-    let line = String::from_utf8_lossy(buf).trim_end().to_string();
+    let line = sanitize_line(&String::from_utf8_lossy(buf));
     buf.clear();
     if !line.is_empty() {
         on_line(line);

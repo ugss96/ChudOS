@@ -1,0 +1,32 @@
+# Maintainer: DopeOS <packages@dopeos.dev>
+pkgname=dopeos-calamares
+pkgver=1.1
+pkgrel=1
+pkgdesc='DopeOS Calamares installer configuration, branding and repo setup'
+arch=('any')
+url='https://github.com/ugss96/DopeOS'
+license=('MIT')
+depends=('calamares' 'dopeos-branding')
+
+package() {
+	local root="${DOPEOS_SRC_ROOT:-$(cd "${startdir}/../../.." && pwd)}"
+	cp -a "${root}/config/calamares/." "${pkgdir}/etc/calamares/"
+	install -Dm644 "${root}/branding/dopeos-logo.png" "${pkgdir}/etc/calamares/branding/dopeos/logo.png"
+	install -Dm644 "${root}/branding/wallpaper.png" "${pkgdir}/etc/calamares/branding/dopeos/wallpaper.png"
+	install -Dm644 "${root}/dopeos-repo/dopeos.conf" "${pkgdir}/etc/pacman.d/dopeos.conf"
+
+	install -d "${pkgdir}/etc/skel/Desktop" "${pkgdir}/usr/share/applications"
+	cat > "${pkgdir}/usr/share/applications/install-dopeos.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Install DopeOS
+Comment=Install DopeOS to disk
+Exec=pkexec calamares
+Icon=system-software-install
+Terminal=false
+Categories=System;
+EOF
+	cp "${pkgdir}/usr/share/applications/install-dopeos.desktop" \
+		"${pkgdir}/etc/skel/Desktop/install-dopeos.desktop"
+	chmod 0755 "${pkgdir}/etc/skel/Desktop/install-dopeos.desktop"
+}

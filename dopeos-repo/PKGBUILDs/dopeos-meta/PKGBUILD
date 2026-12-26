@@ -1,0 +1,21 @@
+# Maintainer: DopeOS <packages@dopeos.dev>
+pkgname=dopeos-meta
+pkgver=1.1
+pkgrel=1
+pkgdesc='DopeOS desktop meta package: branding, rice, keyring and default apps'
+arch=('any')
+url='https://github.com/ugss96/DopeOS'
+license=('MIT')
+depends=('dopeos-keyring' 'dopeos-branding' 'dopeos-rice' 'linux-zen'
+         'hyprland' 'quickshell' 'sddm-openrc' 'fuzzel' 'thunar' 'kitty' 'foot'
+         'firefox' 'noto-fonts-cjk' 'pipewire' 'pipewire-pulse' 'wireplumber-openrc'
+         'gamemode' 'lib32-gamemode' 'mangohud' 'lib32-mesa')
+optdepends=('linux-dopeos: DopeOS-tuned kernel (build with scripts/update-kernel.sh)'
+            'steam: native Steam client'
+            'nvidia-dkms: proprietary NVIDIA driver')
+
+package() {
+	install -d "${pkgdir}/usr/share/doc/${pkgname}"
+	printf 'DopeOS %s — the DopeOS desktop experience.\n' "${pkgver}" \
+		> "${pkgdir}/usr/share/doc/${pkgname}/README"
+}

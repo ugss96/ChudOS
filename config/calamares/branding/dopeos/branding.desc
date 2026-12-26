@@ -1,0 +1,28 @@
+---
+componentName:  dopeos
+
+strings:
+    productName:         DopeOS
+    shortProductName:    DopeOS
+    version:             1.1
+    shortVersion:        1.1
+    versionedName:       DopeOS 1.1
+    shortVersionedName:  DopeOS 1.1
+    bootloaderEntryName: DopeOS
+    productUrl:          https://github.com/ugss96/DopeOS
+    supportUrl:          https://github.com/ugss96/DopeOS/issues
+    knownIssuesUrl:      https://github.com/ugss96/DopeOS/issues
+    releaseNotesUrl:     https://github.com/ugss96/DopeOS/releases
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "wallpaper.png"
+
+slideshow:               "show.qml"
+
+style:
+   sidebarBackground:    "#121212"
+   sidebarText:          "#FFFFFF"
+   sidebarTextSelect:    "#D0D0D0"
+   sidebarTextHighlight: "#FFFFFF"

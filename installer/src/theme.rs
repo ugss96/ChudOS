@@ -1,12 +1,12 @@
 //! The Ashen palette, in one place.
 //!
-//! These are the same values as `hypr/chudos-colors.lua` and
+//! These are the same values as `hypr/dopeos-colors.lua` and
 //! `waybar/style.css`. If you change one, change all three.
 
 use ratatui::style::{Color, Modifier, Style};
 
 /// Deep black background. Terminals that support it will also blur behind the
-/// window, because ChudOS runs the installer inside foot/kitty. Icons and the
+/// window, because DopeOS runs the installer inside foot/kitty. Icons and the
 /// cursor are white on top of that deep black.
 pub const BASE: Color = Color::Rgb(5, 5, 8);   // deep black
 
@@ -84,7 +84,7 @@ pub fn good() -> Style {
     Style::default().bg(BASE).fg(GOOD)
 }
 
-/// The wordmark, as it appears on the welcome page: ChudOS.
+/// The wordmark, as it appears on the welcome page: DopeOS.
 pub const LOGO: [&str; 25] = [
     r#"⠀⠀⠀⠀⢠⣤⣤⣤⢠⣤⣤⣤⣤⣄⢀⣠⣤⣤⣄⠀⠀⠀⢀⣠⣤⣤⣄⠀⣤⣤⠀⠀⣠⣤⣤⣤⣤⣤⡄⢠⣤⣤⣤⣄⠀⠀"#,
     r#"⠀⠀⠀⠀⠈⢹⣿⠉⠈⠉⣿⣿⠉⠉⢾⣿⣉⣉⠙⠀⠀⢀⣾⡟⠉⠉⣿⣧⢸⣿⡄⢠⣿⠏⣿⣿⣉⣉⡁⢸⣿⡏⢉⣿⡷⠀"#,
@@ -116,7 +116,7 @@ pub const LOGO: [&str; 25] = [
 // ── egui equivalentsents (used by the windowed installer) ─────────────────────
 //
 // Same values, different colour type. Keep these in lockstep with the ratatui
-// constants above and with `hypr/chudos-colors.lua` / `waybar/style.css`.
+// constants above and with `hypr/dopeos-colors.lua` / `waybar/style.css`.
 
 use egui::Color32;
 

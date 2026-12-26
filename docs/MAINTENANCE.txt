@@ -1,5 +1,5 @@
 ================================================================================
-CHUDOS 1.034 "ASHEN" - MAINTENANCE / UPDATE HANDOFF
+DOPEOS 1.034 "ASHEN" - MAINTENANCE / UPDATE HANDOFF
 ================================================================================
 
 Audience: a future AI assistant (or the maintainer) tasked with changing the
@@ -8,13 +8,13 @@ installer, shipping updates, or cutting a release. Read this before editing.
 --------------------------------------------------------------------------------
 0. CRITICAL NAMING FACT - READ FIRST
 --------------------------------------------------------------------------------
-The kernel package is named chudos-kernel.
+The kernel package is named dopeos-kernel.
 
   Current and correct names:
-    sys-kernel/chudos-kernel
-    sys-kernel/chudos-kernel-sources
-    kernel release string: 6.12.119-chudos
-    installed image:      /boot/vmlinuz-6.12.119-chudos
+    sys-kernel/dopeos-kernel
+    sys-kernel/dopeos-kernel-sources
+    kernel release string: 6.12.119-dopeos
+    installed image:      /boot/vmlinuz-6.12.119-dopeos
     installed modules:    /usr/src/linux-6.12 (source dir)
 
   The old pre-rebrand kernel package names are retained ONLY in the
@@ -24,7 +24,7 @@ The kernel package is named chudos-kernel.
   collision on /boot/vmlinuz-* and /usr/src/linux-6.12. Those strings are
   build-time only and are never installed in the ISO.
 
-  There is no package called "web-kernel" either. It is chudos-kernel.
+  There is no package called "web-kernel" either. It is dopeos-kernel.
 
   A clean build has zero legacy pre-rebrand packages installed. The shipped
   ISO, overlay, installer source, branding and config contain no references
@@ -33,13 +33,13 @@ The kernel package is named chudos-kernel.
 --------------------------------------------------------------------------------
 1. REPO FACTS
 --------------------------------------------------------------------------------
-  Local source:   /home/brah/ChudOS   (container mount inside builds: /chudos)
-  Git remote:     https://github.com/ugss96/ChudOS.git  (branch main)
-  Build container: chudos-build  (Docker, /home/brah/ChudOS mounted at /chudos)
+  Local source:   /home/brah/DopeOS   (container mount inside builds: /dopeos)
+  Git remote:     https://github.com/ugss96/DopeOS.git  (branch main)
+  Build container: dopeos-build  (Docker, /home/brah/DopeOS mounted at /dopeos)
   Version source of truth: branding/version
-  Current release: ChudOS 1.034 "Ashen", ISO build/chudos-1.034-Ashen-amd64.iso
+  Current release: DopeOS 1.034 "Ashen", ISO build/dopeos-1.034-Ashen-amd64.iso
 
-  NOTE: the local source folder is /home/brah/ChudOS (container mount /chudos).
+  NOTE: the local source folder is /home/brah/DopeOS (container mount /dopeos).
   It is only a local path, not part of the product. Do not rename it mid-build.
 
 --------------------------------------------------------------------------------
@@ -47,13 +47,13 @@ The kernel package is named chudos-kernel.
 --------------------------------------------------------------------------------
 Everything hinges on this distinction.
 
-  CHANNEL A - reaches installed machines through `sudo chudos-update`
+  CHANNEL A - reaches installed machines through `sudo dopeos-update`
   ---------------------------------------------------------------
-  `chudos-update` first downloads the latest overlay tarball from
-  https://github.com/ugss96/ChudOS/archive/refs/heads/main.tar.gz and swaps it
-  into /usr/local/portage/chudos (the local repo is auto-sync = no, so plain
-  `emerge --sync` never sees new ChudOS ebuilds). It then rebuilds @world,
-  explicitly emerges sys-kernel/chudos-kernel (NOT in @world), regenerates GRUB
+  `dopeos-update` first downloads the latest overlay tarball from
+  https://github.com/ugss96/DopeOS/archive/refs/heads/main.tar.gz and swaps it
+  into /usr/local/portage/dopeos (the local repo is auto-sync = no, so plain
+  `emerge --sync` never sees new DopeOS ebuilds). It then rebuilds @world,
+  explicitly emerges sys-kernel/dopeos-kernel (NOT in @world), regenerates GRUB
   when a new /boot/vmlinuz-* appears, and re-applies the rice.
 
   RULE: any change under overlay/ reaches users this way, but ONLY after you
@@ -70,30 +70,30 @@ Everything hinges on this distinction.
 3. WHERE TO EDIT WHAT (CHANNEL A)
 --------------------------------------------------------------------------------
   Keybinds, waybar modules/CSS, fastfetch card, hyprland rules, transparency,
-  zram boot glue, SDDM seeding, CHUDOS-INFO.txt
-      -> overlay/chudos-theme/chudos-theme/files/
-      -> bump the theme ebuild revision (currently chudos-theme-1.0-r53;
-         next chudos-theme-1.0-r54), regenerate Manifest if files changed.
+  zram boot glue, SDDM seeding, DOPEOS-INFO.txt
+      -> overlay/dopeos-theme/dopeos-theme/files/
+      -> bump the theme ebuild revision (currently dopeos-theme-1.0-r53;
+         next dopeos-theme-1.0-r54), regenerate Manifest if files changed.
 
-  chudos-update, chudos-rice, chudos-fastfetch, system helpers
-      -> overlay/chudos-theme/chudos-theme/files/system/
-      -> same chudos-theme revision bump.
+  dopeos-update, dopeos-rice, dopeos-fastfetch, system helpers
+      -> overlay/dopeos-theme/dopeos-theme/files/system/
+      -> same dopeos-theme revision bump.
 
   Kernel security fix / config fragment change
-      -> overlay/sys-kernel/chudos-kernel/ and chudos-kernel-sources/
+      -> overlay/sys-kernel/dopeos-kernel/ and dopeos-kernel-sources/
       -> add patched sources/patch, bump ebuild revision (e.g. 6.12-r1),
          regenerate Manifest with `ebuild ... manifest`.
-      -> fragment lives at files/chudos-fragment.config (symlinked from
-         kernel/chudos-fragment.config). Verify the built kernel has
+      -> fragment lives at files/dopeos-fragment.config (symlinked from
+         kernel/dopeos-fragment.config). Verify the built kernel has
          CONFIG_ZRAM_BACKEND_ZSTD=y and CONFIG_ZRAM_DEF_COMP="zstd".
-      -> NOTE: the kernel is not in @world; chudos-update emerges it explicitly.
+      -> NOTE: the kernel is not in @world; dopeos-update emerges it explicitly.
 
-  New ChudOS-only application
+  New DopeOS-only application
       -> new directory under overlay/, add to the appropriate config/ set for
          fresh installs, commit, push.
 
   Ordinary app updates (Firefox, gaming stack, etc.)
-      -> nothing to do. Gentoo's repo supplies ebuilds; chudos-update compiles.
+      -> nothing to do. Gentoo's repo supplies ebuilds; dopeos-update compiles.
 
 --------------------------------------------------------------------------------
 4. WHERE TO EDIT WHAT (CHANNEL B - NEW ISO REQUIRED)
@@ -107,7 +107,7 @@ Everything hinges on this distinction.
 
   Version, os-release, issue, logos
       -> branding/version (single source of truth), then config/make.conf,
-         overlay/chudos-theme/chudos-theme/files/CHUDOS-INFO.txt, docs.
+         overlay/dopeos-theme/dopeos-theme/files/DOPEOS-INFO.txt, docs.
 
   Live environment, GRUB, squashfs, initramfs
       -> livecd/ and scripts/40-iso.sh
@@ -122,31 +122,31 @@ Everything hinges on this distinction.
 
   b) Validate BEFORE committing:
        cd installer && cargo check --offline && cd ..
-       bash -n scripts/*.sh overlay/chudos-theme/chudos-theme/files/system/*
+       bash -n scripts/*.sh overlay/dopeos-theme/dopeos-theme/files/system/*
        ./scripts/50-check.sh                       # must print 0 problem(s)
        # for rice/keybind edits, on a test install:
-       chudos-rice --doctor
+       dopeos-rice --doctor
        hyprctl binds
 
   c) Commit and push to main:
        git add -A && git commit -m "..." && git push origin HEAD
 
-  d) For Channel A changes, on the target machine: sudo chudos-update
-     (it pulls main, so push first). Check /var/log/chudos-update.log.
+  d) For Channel A changes, on the target machine: sudo dopeos-update
+     (it pulls main, so push first). Check /var/log/dopeos-update.log.
 
   e) For Channel B changes, rebuild inside the container:
-       docker exec -w /chudos chudos-build ./build.sh rootfs
-       docker exec -w /chudos chudos-build ./build.sh iso
+       docker exec -w /dopeos dopeos-build ./build.sh rootfs
+       docker exec -w /dopeos dopeos-build ./build.sh iso
      or the full pipeline: ./build.sh all
      Stages: fetch, bootstrap, kernel, rootfs, iso. Output is
-     build/chudos-1.034-Ashen-amd64.iso.
+     build/dopeos-1.034-Ashen-amd64.iso.
 
 --------------------------------------------------------------------------------
 6. CUTTING A NEW RELEASE VERSION
 --------------------------------------------------------------------------------
   Follow docs/RELEASE.md. Short version:
-    1. Bump branding/version (CHUDOS_VERSION, CHUDOS_VERSION_FULL, etc.).
-    2. Update CHUDOS-INFO.txt, README.md, STATUS.md, and write
+    1. Bump branding/version (DOPEOS_VERSION, DOPEOS_VERSION_FULL, etc.).
+    2. Update DOPEOS-INFO.txt, README.md, STATUS.md, and write
        docs/releases/vX.md.
     3. Build + run scripts/50-check.sh + smoke-test the ISO.
     4. Compute SHA256, split the ISO into parts, write SHA256SUMS.txt + README.txt.
@@ -161,41 +161,41 @@ Everything hinges on this distinction.
   * Kernel fragment change needs a forced kernel rebuild; 20-kernel.sh checks
     the installed image against the fragment.
   * Reused chroots must have legacy pre-rebrand kernel packages removed first or
-    chudos-kernel collides on /boot/vmlinuz-* (fixed in 20-kernel.sh).
-  * chudos-kernel-sources Manifest BLAKE2B must be HEX, not base64, or Portage
-    renames the distfile and unpack fails. chudos-kernel/Manifest is fine.
+    dopeos-kernel collides on /boot/vmlinuz-* (fixed in 20-kernel.sh).
+  * dopeos-kernel-sources Manifest BLAKE2B must be HEX, not base64, or Portage
+    renames the distfile and unpack fails. dopeos-kernel/Manifest is fine.
   * Plasma is opt-in (config/sets/plasma). Non-Plasma profiles unmerge it and
     remove plasma.desktop. SDDM must expose exactly ONE session: the one chosen
     in the installer, seeded in /var/lib/sddm/state.conf.
   * Do NOT switch the session to plain Hyprland. The intended command is
-    `chudos-session`, which starts Hyprland with ~/.config/hypr/hyprland.lua and loads the ChudOS
+    `dopeos-session`, which starts Hyprland with ~/.config/hypr/hyprland.lua and loads the DopeOS
     mono rice. Only reword misleading docs.
   * Keybinds: Super+Q kitty, Super+Shift+Return foot, Super+C close,
-    Super+D / Super+R chudos-menu, Super+M chudos-music --toggle,
+    Super+D / Super+R dopeos-menu, Super+M dopeos-music --toggle,
     Super+Escape hyprlock, Super+scroll workspaces 1-5,
-    Super+Shift+Escape exit, Super+Shift+S chudos-shot region,
+    Super+Shift+Escape exit, Super+Shift+S dopeos-shot region,
     Super+Ctrl+S move window to special.
   * Mono waybar: no network or battery module; the cpu, memory and pulseaudio
     pills (and their aliases) are removed. The far-right ⏻ custom/power pill
     opens wlogout. Right cluster is
     ▧ waypaper, clock, tray, ▾ performance, ⏻ power. Music and performance are
-    the chudos-music / chudos-stats dropdowns, toggled from the mpris pill and ▾.
+    the dopeos-music / dopeos-stats dropdowns, toggled from the mpris pill and ▾.
   * Pointer: accel_profile = flat, force_no_accel = true.
   * Kitty owns terminal alpha in BOTH configs (background_opacity 0.82,
     dynamic_background_opacity no, background_blur 24, bold/italic `auto`);
     Hyprland kitty rule is opacity = "1.0 1.0" to avoid multiplied alpha.
   * Installer progress must stay monotonic; completed stages show 100%.
-  * chudos-rice prunes stale hyprland.conf / chudos-colors.conf manifest entries.
+  * dopeos-rice prunes stale hyprland.conf / dopeos-colors.conf manifest entries.
 
 --------------------------------------------------------------------------------
 8. USER-FACING UPDATE COMMAND (for reference)
 --------------------------------------------------------------------------------
-  sudo chudos-update                 # full update
-  sudo chudos-update --check         # dry run
-  sudo chudos-update --yes           # non-interactive config merges
-  sudo chudos-update --no-sync       # skip repo + overlay refresh (offline)
-  sudo chudos-update --no-kernel     # skip the kernel step
-  sudo chudos-update --no-flatpak / --no-depclean / --quiet
+  sudo dopeos-update                 # full update
+  sudo dopeos-update --check         # dry run
+  sudo dopeos-update --yes           # non-interactive config merges
+  sudo dopeos-update --no-sync       # skip repo + overlay refresh (offline)
+  sudo dopeos-update --no-kernel     # skip the kernel step
+  sudo dopeos-update --no-flatpak / --no-depclean / --quiet
 
-  Log: /var/log/chudos-update.log
+  Log: /var/log/dopeos-update.log
 ================================================================================

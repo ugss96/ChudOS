@@ -1,7 +1,7 @@
 
 *~
 /build/
-# ChudOS — build artifacts that must never be committed.
+# DopeOS — build artifacts that must never be committed.
 .DS_Store
 # Editor / OS noise.
 installer/.cargo/
@@ -18,3 +18,8 @@ __pycache__/
 target/
 # The Rust installer.
 # The whole build scratch tree (stage3, portage snapshot, chroot, rootfs, ISO).
+/dopeos-repo/out/
+/dopeos-repo/keys/.gnupg/
+/dopeos-repo/keys/.fingerprint
+/dopeos-repo/PKGBUILDs/linux-dopeos/
+

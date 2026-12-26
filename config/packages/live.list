@@ -1,0 +1,7 @@
+# Live ISO / installer
+calamares
+squashfs-tools
+arch-install-scripts
+mkinitcpio
+mkinitcpio-archiso
+memtest86+-efi

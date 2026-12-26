@@ -1,0 +1,23 @@
+# Maintainer: DopeOS <packages@dopeos.dev>
+pkgname=dopeos-keyring
+pkgver=1.1
+pkgrel=1
+pkgdesc='DopeOS repository GPG keyring'
+arch=('any')
+url='https://github.com/ugss96/DopeOS'
+license=('MIT')
+
+package() {
+	local root="${DOPEOS_SRC_ROOT:-$(cd "${startdir}/../../.." && pwd)}"
+	local keys="${root}/dopeos-repo/keys"
+	[[ -f "${keys}/dopeos.gpg" && -f "${keys}/dopeos-trusted" ]] || {
+		echo 'dopeos keyring not generated; run dopeos-repo/keys/init-key.sh' >&2
+		return 1
+	}
+	install -Dm644 "${keys}/dopeos.gpg" "${pkgdir}/usr/share/pacman/keyrings/dopeos.gpg"
+	install -Dm644 "${keys}/dopeos-trusted" "${pkgdir}/usr/share/pacman/keyrings/dopeos-trusted"
+}
+
+post_install() {
+	pacman-key --populate dopeos >/dev/null 2>&1 || true
+}
