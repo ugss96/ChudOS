@@ -1,0 +1,47 @@
+name: DopeOS Repository
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build-repo:
+    runs-on: ubuntu-latest
+    container: docker.io/artixlinux/artixlinux:latest
+    env:
+      HAS_DEPLOY: ${{ secrets.DOPEOS_REPO_DEPLOY_KEY != '' }}
+    steps:
+      - name: Install build tools
+        run: |
+          pacman-key --init
+          pacman-key --populate artix || true
+          pacman -Sy --noconfirm --needed artix-keyring archlinux-keyring base-devel gnupg git openssh rsync
+          pacman-key --populate archlinux || true
+
+      - uses: actions/checkout@v4
+
+      - name: Build and sign DopeOS packages
+        env:
+          DOPEOS_GPG_KEY: ${{ secrets.DOPEOS_GPG_KEY }}
+        run: ./dopeos-repo/build-repo.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dopeos-repo-x86_64
+          path: dopeos-repo/out/x86_64/
+          retention-days: 30
+
+      - name: Publish to DopeOS mirror
+        if: env.HAS_DEPLOY == '1'
+        env:
+          DEPLOY_KEY: ${{ secrets.DOPEOS_REPO_DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.DOPEOS_REPO_DEPLOY_HOST }}
+          DEPLOY_PATH: ${{ secrets.DOPEOS_REPO_DEPLOY_PATH }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          rsync -av --delete dopeos-repo/out/x86_64/ \
+            "deploy@${DEPLOY_HOST}:${DEPLOY_PATH}/dopeos/os/x86_64/"
